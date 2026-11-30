@@ -59,6 +59,41 @@ def classification_quality(pairs: Sequence[tuple[str, str | None]], labels: Sequ
     }
 
 
+def ordinal_quality(pairs: Sequence[tuple[str, str | None]], scale: Sequence[str]) -> dict:
+    """Quality on a task whose labels partly form an ordered scale (lowest first); other
+    labels, such as "not scored", are unordered.
+
+    partial_credit: over all items, 1 for exact, 0.5 for one step off on the scale, else 0.
+    weighted_kappa: quadratic-weighted, over items where gold and prediction are both on the
+    scale (None if undefined). on_off_scale_agreement: share of items where gold and
+    prediction agree on whether the item belongs on the scale at all (errors count against)."""
+    rank = {label: i for i, label in enumerate(scale)}
+    n = len(pairs)
+    credit = 0.0
+    for gold, pred in pairs:
+        if gold == pred:
+            credit += 1.0
+        elif gold in rank and pred in rank and abs(rank[gold] - rank[pred]) == 1:
+            credit += 0.5
+    on_off = sum(1 for g, p in pairs if p is not None and (g in rank) == (p in rank))
+    both = [(rank[g], rank[p]) for g, p in pairs if g in rank and p in rank]
+    kappa = None
+    if both:
+        gold_counts = Counter(g for g, _ in both)
+        pred_counts = Counter(p for _, p in both)
+        observed = sum((g - p) ** 2 for g, p in both)
+        expected = sum(
+            gold_counts[g] * pred_counts[p] * (g - p) ** 2 for g in gold_counts for p in pred_counts
+        ) / len(both)
+        kappa = 1 - observed / expected if expected else None
+    return {
+        "partial_credit": credit / n if n else 0.0,
+        "weighted_kappa": kappa,
+        "n_both_on_scale": len(both),
+        "on_off_scale_agreement": on_off / n if n else 0.0,
+    }
+
+
 def calibration(samples: Sequence[tuple[float, bool]], bins: int = 10) -> dict:
     """samples are (top-class probability, was it correct). ECE is the bin-size-weighted gap
     between mean confidence and accuracy; `thresholds` shows accuracy and coverage if only

@@ -32,6 +32,13 @@ uv run python -m evals report --task semantic_type --all-items
 - Suites live in `evals/suites.json`: `vet` (cheap pair), `compare` (adds `gpt-5.4`),
   `real-probe` (real postings, no labels).
 
+## Probes
+
+Questions that don't fit the classification runner live in `evals/probes/`, each with its own
+dry run and `--max-spend` cap (usage is in each module's docstring), for example
+`split_scoring` (Jev scores, a generative model writes) and `job_bounds` (where a posting
+starts and ends).
+
 ## Reading a report
 
 Quality is shown against each label source separately, never a blend: the two silver passes

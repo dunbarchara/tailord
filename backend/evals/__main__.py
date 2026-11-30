@@ -21,11 +21,13 @@ import structlog
 from evals import runner
 from evals.adapters import adapter_for
 from evals.tasks import TASKS
+from evals.tasks.match_score import load_items as load_match_items
 from evals.tasks.real import load_real_items
 from evals.tasks.semantic_type import load_items
 
 LOADERS = {
     "semantic_type": load_items,
+    "match_score": load_match_items,
     "real_semantic_type": load_real_items,
     "real_section_label": load_real_items,
 }

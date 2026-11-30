@@ -29,6 +29,20 @@ def _unanswered(record: dict) -> bool:
     return record.get("error") in TRANSIENT_ERRORS
 
 
+def _normalized(task: ClassificationTask, items: list[EvalItem], records: dict) -> dict:
+    """Records with each prediction mapped to the answer that counts (task.normalize).
+    Calibration still uses the model's own top probability."""
+    if task.normalize is None:
+        return records
+    by_id = {i.id: i for i in items}
+    return {
+        k: {**r, "prediction": task.normalize(by_id[k[0]], r["prediction"])}
+        if _ok(r) and k[0] in by_id
+        else r
+        for k, r in records.items()
+    }
+
+
 def model_report(
     task: ClassificationTask, items: list[EvalItem], records: dict, reference: str = "agreed"
 ) -> dict:
@@ -48,6 +62,8 @@ def model_report(
             if source in by_id[r["item_id"]].labels
         ]
         quality[source] = metrics.classification_quality(pairs, list(task.labels))
+        if task.ordinal:
+            quality[source]["ordinal"] = metrics.ordinal_quality(pairs, task.ordinal)
         samples = [
             (
                 max(r["probabilities"].values()),
@@ -171,7 +187,7 @@ def build_report(
             if r.get("input_hash") == hashes.get(k[0])
         }
         if current:
-            loaded[m] = current
+            loaded[m] = _normalized(task, items, current)
     covered = {k[0] for records in loaded.values() for k in records}
     scope = items if all_items else [i for i in items if i.id in covered]
     sources = sorted({s for i in scope for s in i.labels})
@@ -263,6 +279,28 @@ def render_markdown(report: dict, labels: list[str]) -> str:
         "on the top-class probability (n/a where a model reports none).",
         "",
     ]
+
+    if any("ordinal" in q for r in models.values() for q in r["quality"].values()):
+        lines += [
+            "## Ordered scale",
+            "",
+            "| model | labels | partial credit | weighted kappa (items both on scale) |"
+            " agrees whether to score |",
+            "|---|---|---|---|---|",
+        ]
+        for m, r in models.items():
+            for s in sources:
+                o = r["quality"][s]["ordinal"]
+                kappa = "n/a" if o["weighted_kappa"] is None else f"{o['weighted_kappa']:.3f}"
+                lines.append(
+                    f"| {m} | {s} | {o['partial_credit']:.1%} | {kappa} "
+                    f"({o['n_both_on_scale']}) | {o['on_off_scale_agreement']:.1%} |"
+                )
+        lines += [
+            "",
+            "Partial credit: 1 for an exact answer, 0.5 for one level off, otherwise 0.",
+            "",
+        ]
 
     if report["pairwise"]:
         lines += ["## Pairwise (exact McNemar)", ""]

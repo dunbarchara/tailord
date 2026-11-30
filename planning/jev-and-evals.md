@@ -261,7 +261,7 @@ Everything still open from this plan lives here.
 ### P1: finish the evidence
 
 - [x] **Run `gpt-5.4` on `semantic_type`** (done 2026-11-20; see Takeaways and `planning/results/semantic_type.md`)
-- [ ] **Benchmark `match_score` and `job_bounds`.** The harness has only classification tasks. `match_score` is ordinal (Jev `score` question vs a 4-way `choice`); `job_bounds` is a span (Jev per-line keep/drop). This is where the generative models should earn their cost
+- [x] **Benchmarked `match_score` and `job_bounds`** (2026-11-28 to 30). `match_score` was added to the harness as an ordinal task; `job_bounds` is a probe. Results: `planning/results/match_score.md` and `planning/results/job_bounds.md`; decisions and a split scoring test: `planning/session-log-2026-11-28.md`
 - [ ] **Review the classification scheme end to end.** The label set has no section-header class and `other` is a catch-all. Decide between keeping `other`, an explicit rule for section labels, lead-ins and banners, or a `section_header` class; then run the clarified wording as its own experiment (a task-text change invalidates results and costs about $0.13 on the cheap pair)
 - [ ] **Review remaining label disagreements:** the 12 items only `gpt-5.4-mini` got right, the 4 only Jev got right, the 3 both missed (`site-03:22`, `wd-01:5`, `wwr-02:4`), role vs company for team descriptions, and the "AI Auto-Apply / Save job" chrome lines (`other` vs `application_info`)
 - [ ] **Audit `match_score` agreed labels** for non-requirement chunks (consider making `semantic_type` imply -1 for `other`, `legal`, `compensation`, `location`, `application_info`)
