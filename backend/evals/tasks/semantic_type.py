@@ -7,6 +7,7 @@ be compared on it alone, on the frozen chunk inputs from label round 2.
 
 from typing import Any
 
+from app.prompts.requirement_classification import SEMANTIC_TYPE_INSTRUCTIONS
 from evals.store import read_labels
 from evals.tasks.base import ClassificationTask, EvalItem
 from evals.tasks.labels import SEMANTIC_TYPES
@@ -20,10 +21,7 @@ def render_state(item_input: dict[str, Any]) -> str:
 SEMANTIC_TYPE = ClassificationTask(
     name="semantic_type",
     labels=SEMANTIC_TYPES,
-    instructions=(
-        "Classify this chunk of a job posting into the category that best describes what it "
-        "says. Judge the chunk's own content; the section heading is context only."
-    ),
+    instructions=SEMANTIC_TYPE_INSTRUCTIONS,
     render_state=render_state,
 )
 

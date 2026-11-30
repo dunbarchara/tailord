@@ -1,6 +1,6 @@
-from typing import Literal
+from typing import Any, Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 class WorkExperience(BaseModel):
@@ -110,7 +110,15 @@ class JobSkills(BaseModel):
 class AdvocacyStatement(BaseModel):
     header: str
     body: str
-    sources: list[Literal["Resume", "GitHub", "Direct Input"]] = []
+    sources: list[Literal["Resume", "GitHub", "Additional Context"]] = []
+
+    @field_validator("sources", mode="before")
+    @classmethod
+    def _rename_old_source(cls, value: Any) -> Any:
+        """Letters saved before the rename say "Direct Input"; they are re-validated on export."""
+        if isinstance(value, list):
+            return ["Additional Context" if v == "Direct Input" else v for v in value]
+        return value
 
 
 class TailoringContent(BaseModel):

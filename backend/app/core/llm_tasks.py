@@ -34,12 +34,18 @@ class TaskName(StrEnum):
     GITHUB_PR_EXTRACTION = "github_pr_extraction"
     RESUME_POLISH = "resume_polish"
     USER_INPUT_PARSE = "user_input_parse"
+    # The `split` scoring pipeline: chunk_matching's decision and its text, as two tasks.
+    REQUIREMENT_CLASSIFICATION = "requirement_classification"
+    REQUIREMENT_WRITING = "requirement_writing"
 
 
-# Every current call site produces generated or extracted structured output, so all
-# tasks are GENERATIVE today. SYSTEM_ONE tasks are added as calls are split into
-# classification (e.g. chunk semantic-type classification).
-TASK_KINDS: dict[TaskName, TaskKind] = {task: TaskKind.GENERATIVE for task in TaskName}
+# Tasks produce generated or extracted structured output (GENERATIVE) unless listed here.
+# SYSTEM_ONE tasks are added as calls are split into classification and writing.
+_SYSTEM_ONE_TASKS = frozenset({TaskName.REQUIREMENT_CLASSIFICATION})
+TASK_KINDS: dict[TaskName, TaskKind] = {
+    task: TaskKind.SYSTEM_ONE if task in _SYSTEM_ONE_TASKS else TaskKind.GENERATIVE
+    for task in TaskName
+}
 
 
 def task_kind(task: TaskName) -> TaskKind:

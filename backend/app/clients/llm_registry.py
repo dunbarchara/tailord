@@ -86,6 +86,12 @@ ADAPTER_KINDS: dict[str, frozenset[TaskKind]] = {
     "jev": frozenset({TaskKind.SYSTEM_ONE}),
 }
 
+# Tasks whose call site speaks only one adapter's API. Classification sends typed Jev
+# questions, so an OpenAI-compatible model cannot serve it yet.
+TASK_ADAPTERS: dict[TaskName, frozenset[str]] = {
+    TaskName.REQUIREMENT_CLASSIFICATION: frozenset({"jev"}),
+}
+
 
 # ── File schema ───────────────────────────────────────────────────────────────
 
@@ -373,6 +379,11 @@ def validate_registry(registry: Registry) -> tuple[list[str], list[str]]:
             errors.append(
                 f"task '{task}' ({task_kind(task)}) is routed to model '{name}', whose adapter "
                 f"'{spec.adapter}' cannot serve {task_kind(task)} tasks"
+            )
+        elif spec.adapter not in TASK_ADAPTERS.get(task, {spec.adapter}):
+            errors.append(
+                f"task '{task}' needs a model on adapter "
+                f"{sorted(TASK_ADAPTERS[task])}, not '{spec.adapter}' (model '{name}')"
             )
 
     for spec in registry.routed_specs():

@@ -1,20 +1,12 @@
 """Label sets and their definitions, written once and used by label-request generation,
 scoring, and every adapter (an LLM prompt, or Jev `choice`/`score` criteria).
 
-Definitions copy the production prompt (app/prompts/chunk_matching.py)."""
+Definitions copy the production prompt (app/prompts/chunk_matching.py). SEMANTIC_TYPES lives in
+app/prompts/requirement_classification.py, which the app also uses."""
 
-SEMANTIC_TYPES: dict[str, str] = {
-    "job_requirement": "a skill, qualification, or experience requirement the candidate must "
-    "demonstrate",
-    "role_description": "responsibilities, duties, what the person will do day-to-day",
-    "company_description": "information about the company (products, scale, mission, culture, "
-    "team)",
-    "compensation": "salary range, equity, bonuses, 401K, benefits, PTO",
-    "location": "office location, remote/hybrid policy, relocation",
-    "application_info": "how to apply, EEO statements, deadlines, contact details",
-    "legal": "legal boilerplate, criminal history disclosures, compliance text",
-    "other": "anything that doesn't fit the above",
-}
+from app.prompts.requirement_classification import SEMANTIC_TYPES
+
+__all__ = ["MATCH_SCORES", "SEMANTIC_TYPES"]
 
 # Match score semantics (production scale): -1 not scorable, 0 gap, 1 partial, 2 strong.
 MATCH_SCORES: dict[int, str] = {

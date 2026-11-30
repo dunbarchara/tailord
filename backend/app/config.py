@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
@@ -67,6 +69,10 @@ class Settings(BaseSettings):
     # vector_top_k: number of ExperienceClaim rows retrieved per JobChunk in vector mode.
     # chunk_scorer_concurrency: max parallel LLM/embedding calls during chunk scoring.
     matching_mode: str = "vector"
+    # scoring_pipeline: how one requirement is scored in vector mode (llm mode is always
+    # "combined"). "combined" = one generative call decides and writes; "split" = Jev decides,
+    # then a generative model writes. Not used yet: the split path is still being built.
+    scoring_pipeline: Literal["combined", "split"] = "combined"
     vector_top_k: int = 8
     chunk_scorer_concurrency: int = 8
 

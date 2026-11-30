@@ -189,7 +189,8 @@ def test_content_links_stripped_in_toggle():
     [
         ("resume", "Resume"),
         ("github", "GitHub"),
-        ("user_input", "Additional context"),
+        ("user_input", "Additional Context"),
+        ("gap_response", "Additional Context"),
         ("unknown_source", "unknown_source"),  # falls back to raw value
     ],
 )

@@ -1,6 +1,6 @@
 # Jev v1: split requirement scoring
 
-Status: **plan approved, not started.** Written and approved 2026-11-30.
+Status: **in progress.** Written and approved 2026-11-30; phases 0 and 1 worked on the same day.
 
 ## Goal
 Jev classifies and scores each job requirement. A generative model gets the same context plus
@@ -96,20 +96,29 @@ Context". The experience-management pages keep their more detailed labels.
 ## Phases
 
 ### 0. Deployment prerequisite
-- [ ] Add `TYPESAFE_API_KEY` to Key Vault and both backend Container Apps (Terraform). **It is not
-      in the infrastructure files today.** Routing any task to Jev requires it at startup, even
-      with the setting on `combined`, so deploying the routing first would stop the backend.
-- [ ] Check CI and workflows that load the dev or production registry (including `eval-live.yml`).
-- [ ] Add the key to `.env.example`; every developer needs it once the dev registry routes Jev.
+**Order matters: pushing to `main` deploys.** Set the Key Vault secrets, then apply Terraform,
+then merge. Terraform reads the secrets, so it fails if they do not exist yet.
+- [x] Terraform wires `prod-typesafe-api-key` and `staging-typesafe-api-key` into both backend
+      Container Apps (`TYPESAFE_API_KEY`). Not validated: Terraform and Checkov were not
+      installed where this was written.
+- [x] Documented in `BOOTSTRAP.md` and the root README (there is no `.env.example` file).
+- [x] Checked CI by reading it: tests use the test registry; the eval workflows do not run the
+      startup validation and resolve only the scoring model, so they need no Jev key.
+- [ ] Create both secrets, review `terraform plan`, apply.
 - [ ] Confirm Jev credit and rate limits are enough (about $5 of credit was available when
       testing began).
 
-### 1. Foundations (no behavior change)
-- [ ] Task names and kinds; `system_one` default in the dev, production and test registries.
-      Require the `jev` adapter for the classification task in v1.
-- [ ] Shared prompt module for Jev; writer prompt and response model with validation.
-- [ ] Migration and setting.
-- [ ] Unify source names (a visible change that applies to both pipelines).
+### 1. Foundations (scoring behavior unchanged)
+- [x] Task names and kinds; `system_one` default in the dev, production and test registries.
+      The classification task requires the `jev` adapter.
+- [x] Shared prompt module for Jev (`app/prompts/requirement_classification.py`); saved eval
+      results still match all 478 items per model and task checked. Writer prompt, response
+      model and validation. The "show?" question and forced-score note are new, untested text.
+- [~] Migration and setting: written; the migration's SQL was generated offline but not run
+      against a database (Docker was not running). Database integration tests not run.
+- [x] Unified source names. This also renames "Direct Input" in the letter prompt and the
+      profile text given to models; old saved letters still validate and display the new name.
+      Old letters shown from stored markdown, without structured content, keep the old text.
 
 ### 2. Split path
 - [ ] Classification, rules and writing as small functions; rules covered row by row by tests.

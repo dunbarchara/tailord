@@ -107,6 +107,7 @@ cd backend
 docker compose up -d          # PostgreSQL :5432 + Azurite blob storage :10000
 cp .env.example .env
 # Required: DATABASE_URL, API_KEY, AZURE_STORAGE_CONNECTION_STRING, AZURE_STORAGE_CONTAINER
+# Required by the model registry: LLM_BASE_URL, LLM_API_KEY, TYPESAFE_API_KEY (see below)
 # Optional for local LLM: LLM_BASE_URL=http://localhost:1234/v1, LLM_MODEL=<your-model>
 uv sync
 uv run alembic upgrade head   # apply migrations (requires db container to be up)
@@ -146,6 +147,7 @@ The Azurite account key above is the well-known public default shipped with ever
 | `LLM_BASE_URL` | backend | OpenAI-compatible endpoint (omit to use OpenAI directly) |
 | `LLM_API_KEY` | backend | LLM API key (omit for local models) |
 | `LLM_MODEL` | backend | Model name (`gpt-4o-mini`, `qwen2.5-72b`, etc.) |
+| `TYPESAFE_API_KEY` | backend | TypeSafe (Jev) API key; required at startup |
 | `STORAGE_PROVIDER` | backend | `azure` or `aws` |
 
 ---

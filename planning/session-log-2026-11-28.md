@@ -286,3 +286,10 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
 ## 33. Plan approved
 - Approved: both code overrides, keeping stored type and flags on rescore, code-written "not scored" explanations, and the three source names for tailorings, letters and exports (experience pages unchanged). Building has not started.
 - Plan, call map and log staged for the user to commit.
+
+## 34. Phases 0 and 1
+- Phase 0: Terraform and docs for the Jev key. Secrets and `terraform apply` are the user's step, and must happen before this reaches `main`.
+- Phase 1: two new tasks and routing, shared Jev prompts (eval fingerprints unchanged), writer prompt and checks, `job_chunks.classification` migration, `scoring_pipeline` setting (not used yet), unified source names.
+- Found: Notion export re-validates saved letters, so the old "Direct Input" value is still accepted and renamed.
+- Checks: ruff and bandit pass; 539 non-database tests passed, 1 skipped; offline eval gate 10/13 (passes 70%); frontend type check, lint (1 warning in an untouched file), 28 tests and build pass.
+- Not run: database integration tests and the migration against a database (Docker not running), Terraform and Checkov (not installed), pip-audit, npm audit. No paid calls.

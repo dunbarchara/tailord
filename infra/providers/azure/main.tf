@@ -286,6 +286,10 @@ resource "azurerm_container_app" "backend_prod" {
         secret_name = "prod-field-encryption-key"
       }
       env {
+        name        = "TYPESAFE_API_KEY"
+        secret_name = "prod-typesafe-api-key"
+      }
+      env {
         name        = "APPLICATIONINSIGHTS_CONNECTION_STRING"
         secret_name = "appinsights-connection-string"
       }
@@ -344,6 +348,11 @@ resource "azurerm_container_app" "backend_prod" {
   secret {
     name                = "prod-field-encryption-key"
     key_vault_secret_id = data.azurerm_key_vault_secret.prod_field_encryption_key.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+  secret {
+    name                = "prod-typesafe-api-key"
+    key_vault_secret_id = data.azurerm_key_vault_secret.prod_typesafe_api_key.versionless_id
     identity            = azurerm_user_assigned_identity.apps.id
   }
   secret {
@@ -468,6 +477,10 @@ resource "azurerm_container_app" "backend_staging" {
         secret_name = "staging-field-encryption-key"
       }
       env {
+        name        = "TYPESAFE_API_KEY"
+        secret_name = "staging-typesafe-api-key"
+      }
+      env {
         name        = "APPLICATIONINSIGHTS_CONNECTION_STRING"
         secret_name = "appinsights-connection-string"
       }
@@ -526,6 +539,11 @@ resource "azurerm_container_app" "backend_staging" {
   secret {
     name                = "staging-field-encryption-key"
     key_vault_secret_id = data.azurerm_key_vault_secret.staging_field_encryption_key.versionless_id
+    identity            = azurerm_user_assigned_identity.apps.id
+  }
+  secret {
+    name                = "staging-typesafe-api-key"
+    key_vault_secret_id = data.azurerm_key_vault_secret.staging_typesafe_api_key.versionless_id
     identity            = azurerm_user_assigned_identity.apps.id
   }
   secret {

@@ -295,7 +295,7 @@ def format_sourced_profile(
 
     if user_input := sourced_profile.get("user_input"):
         body = user_input if isinstance(user_input, str) else json.dumps(user_input)
-        sections.append(f"[Source: Direct Input]\n{body}")
+        sections.append(f"[Source: Additional Context]\n{body}")
 
     for key, data in sourced_profile.items():
         if key not in known_keys:

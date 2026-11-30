@@ -40,6 +40,6 @@
       "pricing": { "input": 0.0, "output": 0.0 }
     }
   },
-  "defaults": { "generative": "gpt-5.4-mini" },
+  "defaults": { "generative": "gpt-5.4-mini", "system_one": "jev-1.14.0" },
   "tasks": {}
 }

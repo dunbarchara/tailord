@@ -5,6 +5,7 @@ from app.core.llm_tasks import TaskName
 from app.core.llm_utils import llm_parse_with_retry
 from app.prompts import tailoring as prompt
 from app.schemas.llm_outputs import TailoringContent
+from app.services.chunk_display import source_labels
 from app.services.profile_formatter import format_sourced_profile
 
 logger = structlog.get_logger(__name__)
@@ -16,7 +17,6 @@ def _format_ranked_matches(matches: list[dict]) -> str:
         return "(No pre-scored matches available — write claims based on the candidate profile and job context.)"
 
     score_labels = {2: "STRONG", 1: "PARTIAL"}
-    source_labels = {"resume": "Resume", "github": "GitHub", "user_input": "Direct Input"}
 
     lines = []
     for match in matches:
@@ -27,7 +27,7 @@ def _format_ranked_matches(matches: list[dict]) -> str:
         req_label = "Preferred" if is_preferred else "Required"
         rationale = match.get("rationale", "")
         source_keys = match.get("experience_sources") or []
-        source_parts = [source_labels.get(k, k) for k in source_keys if k]
+        source_parts = source_labels(source_keys)
         source_label = ", ".join(source_parts) if source_parts else None
 
         header = f'[{score_label}] {req_label}: "{req}"'

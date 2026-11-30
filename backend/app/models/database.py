@@ -670,6 +670,9 @@ class JobChunk(Base):
         DateTime(timezone=True), server_default=func.now(), onupdate=func.now()
     )
     scored_content: Mapped[str | None] = mapped_column(Text, nullable=True)
+    # How the last score was decided, for later analysis: {pipeline, model, answers (with
+    # probabilities), scored_at}. Written by the `split` scoring pipeline only.
+    classification: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # Populated by experience_embedder.py after job chunk extraction.
     embedding = mapped_column(Vector(1536), nullable=True)
     embedding_model: Mapped[str | None] = mapped_column(String(100), nullable=True)

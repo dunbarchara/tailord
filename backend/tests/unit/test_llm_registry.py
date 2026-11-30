@@ -6,7 +6,7 @@ import pytest
 
 from app.clients import llm_client, llm_registry
 from app.clients.jev_client import JevClient
-from app.clients.llm_client import resolve_llm, validate_llm_config
+from app.clients.llm_client import resolve_llm, resolve_spec, validate_llm_config
 from app.clients.llm_registry import ModelSpec, get_registry, load_registry
 from app.config import settings
 from app.core import llm_pricing
@@ -39,6 +39,17 @@ def _config(**overrides) -> dict:
         "tasks": {},
     }
     config.update(overrides)
+    # Every config also routes the System One task (to a Jev model), so a test only has to
+    # describe the part of the registry it is about.
+    config["providers"] = {
+        "jev-p": {"adapter": "jev", "base_url": "http://jev.invalid"},
+        **config["providers"],
+    }
+    config["models"] = {
+        "cls": {"provider": "jev-p", "model": "jev-test", "pricing": PRICED},
+        **config["models"],
+    }
+    config["defaults"] = {"system_one": "cls", **config["defaults"]}
     return config
 
 
@@ -58,8 +69,9 @@ class TestTaskCatalog:
     def test_every_task_has_a_kind(self):
         assert set(TASK_KINDS) == set(TaskName)
 
-    def test_all_current_tasks_are_generative(self):
-        assert set(TASK_KINDS.values()) == {TaskKind.GENERATIVE}
+    def test_only_requirement_classification_is_system_one(self):
+        system_one = {t for t, kind in TASK_KINDS.items() if kind == TaskKind.SYSTEM_ONE}
+        assert system_one == {TaskName.REQUIREMENT_CLASSIFICATION}
 
 
 class TestRegistryIsRequired:
@@ -116,7 +128,10 @@ class TestResolution:
     def test_kind_default_routes_every_task(self, use_config):
         use_config()
         for task in TaskName:
-            assert resolve_llm(task).model == "mini-deploy"
+            if TASK_KINDS[task] == TaskKind.GENERATIVE:
+                assert resolve_llm(task).model == "mini-deploy"
+            else:
+                assert resolve_spec(task).model == "jev-test"
 
     def test_task_override_wins_over_kind_default(self, use_config):
         use_config(tasks={"letter_generation": "big"})
@@ -130,7 +145,9 @@ class TestResolution:
             validate_llm_config()
 
     def test_every_task_overridden_needs_no_default(self, use_config):
-        use_config(defaults={}, tasks={t.value: "mini" for t in TaskName})
+        tasks = {t.value: "mini" for t in TaskName}
+        tasks["requirement_classification"] = "cls"
+        use_config(defaults={}, tasks=tasks)
         validate_llm_config()
 
     def test_custom_registry_can_be_supplied(self, tmp_path, use_config):
@@ -309,11 +326,18 @@ class TestValidation:
             },
             models={
                 "mini": {"provider": "p", "model": "m", "pricing": PRICED},
-                "cls": {"provider": "c", "model": "cls", "pricing": PRICED},
+                "clf": {"provider": "c", "model": "clf", "pricing": PRICED},
             },
-            defaults={"generative": "mini", "system_one": "cls"},
+            defaults={"generative": "mini", "system_one": "clf"},
+            # requirement_classification speaks only Jev, so it needs its own route here.
+            tasks={"requirement_classification": "cls"},
         )
         validate_llm_config()
+
+    def test_requirement_classification_needs_the_jev_adapter(self, use_config):
+        use_config(tasks={"requirement_classification": "mini"})
+        with pytest.raises(RuntimeError, match="needs a model on adapter"):
+            validate_llm_config()
 
     def test_jev_adapter_serves_only_system_one(self):
         assert llm_registry.ADAPTER_KINDS["jev"] == frozenset({TaskKind.SYSTEM_ONE})
