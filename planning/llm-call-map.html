@@ -1,0 +1,2606 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Tailord model call map</title><style>
+:root{--bg:#f7f7f5;--panel:#fff;--ink:#1c1e21;--dim:#62676e;--line:#dcdcd6}
+@media(prefers-color-scheme:dark){:root{--bg:#141518;--panel:#1d1f23;--ink:#e9eaec;--dim:#9aa0a8;--line:#33363c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 system-ui,sans-serif;padding:24px}
+main{max-width:1500px;margin:0 auto}h1{font-size:22px;margin:0 0 4px}h2{font-size:16px;margin:28px 0 10px}p{margin:0}.sub{color:var(--dim)}
+.k-extract{--c:#2f6fd0}.k-decide{--c:#0f8f7e}.k-mixed{--c:#c77700}.k-write{--c:#8a52c9}.k-embed{--c:#7a828c}
+.legend{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;align-items:center}.leg:before{content:"";display:inline-block;width:11px;height:11px;border-radius:3px;background:var(--c);margin-right:6px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:10px}
+.card,.call{background:var(--panel);border:1px solid var(--line);border-left:5px solid var(--c);border-radius:8px;padding:8px 10px;cursor:default;transition:opacity .12s}
+.card p{font-size:13px;margin:5px 0}.card code,.card small{font-size:11.5px;color:var(--dim)}
+.top{display:flex;gap:7px;align-items:baseline}.num{background:var(--c);color:#fff;border-radius:50%;min-width:19px;height:19px;font-size:11px;display:inline-flex;align-items:center;justify-content:center;font-weight:700;align-self:center}
+.name{font-weight:600}.count{font-size:11px;color:var(--dim);margin-top:2px}
+.note{font-size:12px;color:var(--dim);margin-top:3px}.opt{border-style:dashed;border-left-style:solid}
+.jev,.jevline{font-size:11px;font-weight:600;color:#0f8f7e}.jev{display:inline-block;border:1px solid #0f8f7e;border-radius:9px;padding:0 7px;margin-top:5px}.jevline{margin-top:5px}
+.flow{display:grid;grid-template-columns:190px 1fr;gap:14px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin-bottom:8px}
+.ftitle span{display:block;color:var(--dim);font-size:12px;margin-top:2px}.steps{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.steps .call{width:195px}.arrow{color:var(--dim);font-size:18px}
+.code{font-size:12px;color:var(--dim);border:1px dashed var(--line);border-radius:14px;padding:5px 11px;max-width:150px;text-align:center}
+.stack{display:flex;flex-direction:column;gap:6px;border:1px solid var(--line);border-radius:10px;padding:7px;background:var(--bg)}.stack .code{align-self:center}.slabel{font-size:11px;color:var(--dim);text-transform:uppercase;letter-spacing:.04em}
+.hero{border-width:2px;grid-template-columns:1fr}.hero .steps{flex-wrap:nowrap;overflow-x:auto;gap:4px;padding-bottom:4px}.hero .steps>*{flex:1 1 0;min-width:128px}.hero .steps>.arrow{flex:0 0 auto;min-width:0}.hero .steps>.stack{flex-basis:30px;min-width:165px}.hero .call{width:auto}.hero .stack .call{width:100%}
+body.focus [data-c]{opacity:.22}body.focus [data-c].on{opacity:1;box-shadow:0 0 0 2px var(--c)}
+ul{margin:6px 0 0;padding-left:20px}li{margin-bottom:4px}
+@media(max-width:800px){.flow{grid-template-columns:1fr}}
+
+.card,.call{cursor:pointer}.card:hover,.call:hover{border-color:var(--c)}
+dialog{margin:0 0 0 auto;height:100%;max-height:100%;width:min(1000px,96vw);max-width:96vw;padding:0;border:0;border-left:1px solid var(--line);background:var(--panel);color:var(--ink)}
+dialog::backdrop{background:rgba(0,0,0,.45)}
+.bar{position:sticky;top:0;background:var(--panel);border-bottom:1px solid var(--line);padding:8px 18px;display:flex;gap:8px;align-items:center;z-index:1}.bar button{font:inherit;background:var(--bg);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 12px;cursor:pointer}.bar .close{margin-left:auto}
+#body{padding:6px 18px 40px}.dhead{display:flex;gap:10px;align-items:center;margin:10px 0}.dhead h3{margin:0;font-size:19px}.dhead code{color:var(--dim)}
+h4{margin:22px 0 6px;font-size:15px;border-bottom:1px solid var(--line);padding-bottom:3px}h5{margin:6px 0;font-size:13px}#body p{margin:7px 0}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:9px 11px;margin:5px 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:12px;max-height:420px;overflow:auto}
+details{margin:5px 0}summary{cursor:pointer;color:var(--dim);font-size:13px}details.ex{border:1px solid var(--line);border-radius:8px;padding:7px 10px}details.ex>summary{color:var(--ink);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}.two>div{min-width:0}@media(max-width:800px){.two{grid-template-columns:1fr}}
+.src{font-size:11px;font-weight:600;border-radius:9px;padding:1px 8px;border:1px solid currentColor}.rec{color:#0f8f7e}.ill{color:var(--dim)}.srcline{font-size:12px;color:var(--dim)}
+.facts{display:grid;grid-template-columns:170px 1fr;gap:4px 12px;background:var(--bg);border-radius:8px;padding:10px 12px;margin:0;font-size:13px}.facts dt{color:var(--dim)}.facts dd{margin:0}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid var(--line);padding:5px 8px;text-align:left;vertical-align:top}
+.warn{border-left:3px solid #c77700;padding-left:9px}.meta{color:var(--dim);font-size:12px}
+</style></head><body><main>
+<h1>Tailord model call map</h1>
+<p class="sub">Every model call in the backend: 11 LLM tasks plus embeddings. Traced from the code on 2026-11-30. Hover a call to see everywhere it is used; <b>click it for details</b>. Examples use mock data, and each is marked as recorded or hand-written. Prompts and schemas are copied from the code.</p>
+<div class="legend"><span class="leg k-extract">Extract structure</span><span class="leg k-decide">Decide / locate</span><span class="leg k-mixed">Judge or extract + write</span><span class="leg k-write">Write text</span><span class="leg k-embed">Embedding (not an LLM)</span><span class="sub">Dashed pill: no model call. Dashed box: conditional.</span></div>
+<h2>All call types</h2><div class="cards"><div class="card k-extract" data-c="extract_resume" tabindex="0"><div class="top"><span class="num">1</span><span class="name">Resume structure</span></div><code>profile_extraction</code><p>Roles, education, skills, projects from resume text</p><small>profile_extractor.py</small></div><div class="card k-write" data-c="identity" tabindex="0"><div class="top"><span class="num">2</span><span class="name">Profile identity</span></div><code>profile_identity</code><p>Title, headline, summary; years of experience computed in code</p><small>profile_extractor.py</small></div><div class="card k-mixed" data-c="gh" tabindex="0"><div class="top"><span class="num">3</span><span class="name">GitHub repo analysis</span></div><code>github_enrichment</code><p>Repo summary, stack, domain, confidence, experience claims</p><small>github_enricher.py</small></div><div class="card k-mixed" data-c="pr" tabindex="0"><div class="top"><span class="num">4</span><span class="name">Merged PR claims</span></div><code>github_pr_extraction</code><p>Experience claims with type and confidence, or a reason to skip</p><small>github_pr_processor.py</small></div><div class="card k-extract" data-c="parse" tabindex="0"><div class="top"><span class="num">5</span><span class="name">Free-text to claims</span></div><code>user_input_parse</code><p>Splits typed text into separate claims</p><small>api/experience.py</small></div><div class="card k-extract" data-c="jobx" tabindex="0"><div class="top"><span class="num">6</span><span class="name">Job details</span></div><code>job_extraction</code><p>Title, company and structured job data</p><small>job_extractor.py</small></div><div class="card k-decide" data-c="bounds" tabindex="0"><div class="top"><span class="num">7</span><span class="name">Posting boundaries</span></div><code>job_bounds</code><p>Where the real posting starts and ends</p><small>job_bounds_detector.py</small><div class="jevline">Jev tested: faster and cheaper, no clear winner</div></div><div class="card k-mixed" data-c="score" tabindex="0"><div class="top"><span class="num">8</span><span class="name">Requirement scoring</span></div><code>chunk_matching</code><p>Score, type, render flags + rationale, <b>advocacy blurb</b>, sources</p><small>chunk_matcher.py</small><div class="jevline">Jev tested: score and type; blurb and rationale stay generative</div></div><div class="card k-write" data-c="letter" tabindex="0"><div class="top"><span class="num">9</span><span class="name">Advocacy letter</span></div><code>letter_generation</code><p><b>Advocacy statements</b> and closing</p><small>letter_generator.py</small></div><div class="card k-write" data-c="gapq" tabindex="0"><div class="top"><span class="num">10</span><span class="name">Gap / partial questions</span></div><code>gap_analysis</code><p>A follow-up question and context (two prompts: gap, partial)</p><small>gap_analyzer.py</small></div><div class="card k-write" data-c="polish" tabindex="0"><div class="top"><span class="num">11</span><span class="name">Resume bullet polish</span></div><code>resume_polish</code><p>Rewritten bullet, or unchanged with a note</p><small>resume_polisher.py</small></div><div class="card k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><code>embed_text()</code><p>A vector, for retrieval and duplicate detection</p><small>embedding_client.py</small></div></div>
+<h2>Main flow: a tailoring</h2><div class="flow hero"><div class="ftitle"><b>Create or regenerate a tailoring</b><span>Job URL or pasted description</span></div><div class="steps"><div class="code">Fetch posting (ATS API or browser), convert to markdown</div><div class="arrow">→</div><div class="call k-extract" data-c="jobx" tabindex="0"><div class="top"><span class="num">6</span><span class="name">Job details</span></div><div class="count">×1</div><div class="note">Skipped for manual entry</div></div><div class="arrow">→</div><div class="call k-decide" data-c="bounds" tabindex="0"><div class="top"><span class="num">7</span><span class="name">Posting boundaries</span></div><div class="count">×1</div><div class="note">Falls back to the whole page</div><span class="jev">Jev tested</span></div><div class="arrow">→</div><div class="code">Split into chunks</div><div class="arrow">→</div><div class="stack"><div class="slabel">Per requirement, in parallel</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× requirement</div><div class="note">Embed the requirement</div></div><div class="code">Retrieve closest claims</div><div class="call k-mixed" data-c="score" tabindex="0"><div class="top"><span class="num">8</span><span class="name">Requirement scoring</span></div><div class="count">× requirement</div><div class="note">Up to 8 in parallel</div><span class="jev">Jev tested</span></div></div><div class="arrow">→</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× remaining</div><div class="note">Chunks not yet embedded</div></div><div class="arrow">→</div><div class="stack"><div class="slabel">These two run in parallel</div><div class="call k-write" data-c="letter" tabindex="0"><div class="top"><span class="num">9</span><span class="name">Advocacy letter</span></div><div class="count">×1</div></div><div class="call k-write" data-c="gapq" tabindex="0"><div class="top"><span class="num">10</span><span class="name">Gap / partial questions</span></div><div class="count">× (gaps + partials)</div><div class="note">One at a time</div></div></div></div></div>
+<p class="sub">For N scored requirements, G gaps and P partials: 3 + N + G + P LLM calls (2 + N + G + P for manual entry), plus about one embedding per job chunk. Retries are extra. Gap questions cover only requirements marked to be shown.</p>
+<h2>After a tailoring exists</h2><div class="flow"><div class="ftitle"><b>Answer a gap or partial question</b><span>Analysis view; the user waits</span></div><div class="steps"><div class="code">Save answer as a claim</div><div class="arrow">→</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× unembedded claims</div></div><div class="arrow">→</div><div class="stack"><div class="slabel">Rescore that requirement</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">×1</div></div><div class="call k-mixed" data-c="score" tabindex="0"><div class="top"><span class="num">8</span><span class="name">Requirement scoring</span></div><div class="count">×1</div><span class="jev">Jev tested</span></div></div><div class="arrow">→</div><div class="call k-write opt" data-c="gapq" tabindex="0"><div class="top"><span class="num">10</span><span class="name">Gap / partial questions</span></div><div class="count">×1</div><div class="note">Only if the new score is partial</div></div></div></div><div class="flow"><div class="ftitle"><b>Rescore one requirement</b><span>Button on a requirement</span></div><div class="steps"><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">×1</div></div><div class="arrow">→</div><div class="call k-mixed" data-c="score" tabindex="0"><div class="top"><span class="num">8</span><span class="name">Requirement scoring</span></div><div class="count">×1</div><span class="jev">Jev tested</span></div></div></div><div class="flow"><div class="ftitle"><b>Refresh scores</b><span>Rescores every scored requirement</span></div><div class="steps"><div class="stack"><div class="slabel">In parallel</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× requirement</div></div><div class="call k-mixed" data-c="score" tabindex="0"><div class="top"><span class="num">8</span><span class="name">Requirement scoring</span></div><div class="count">× requirement</div><span class="jev">Jev tested</span></div></div></div></div><div class="flow"><div class="ftitle"><b>Regenerate letter</b><span>Rescore, letter, then questions</span></div><div class="steps"><div class="stack"><div class="slabel">In parallel</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× requirement</div></div><div class="call k-mixed" data-c="score" tabindex="0"><div class="top"><span class="num">8</span><span class="name">Requirement scoring</span></div><div class="count">× requirement</div><span class="jev">Jev tested</span></div></div><div class="arrow">→</div><div class="call k-write" data-c="letter" tabindex="0"><div class="top"><span class="num">9</span><span class="name">Advocacy letter</span></div><div class="count">×1</div></div><div class="arrow">→</div><div class="call k-write" data-c="gapq" tabindex="0"><div class="top"><span class="num">10</span><span class="name">Gap / partial questions</span></div><div class="count">× (gaps + partials)</div></div></div></div><div class="flow"><div class="ftitle"><b>Polish resume bullets</b><span>Resume editor; building the draft itself uses no model call</span></div><div class="steps"><div class="call k-write" data-c="polish" tabindex="0"><div class="top"><span class="num">11</span><span class="name">Resume bullet polish</span></div><div class="count">× bullet</div><div class="note">Up to 4 in parallel</div></div></div></div>
+<h2>Building the experience repository (feeds every tailoring)</h2><div class="flow"><div class="ftitle"><b>Upload a resume</b><span>Process experience</span></div><div class="steps"><div class="code">Extract and clean text</div><div class="arrow">→</div><div class="call k-extract" data-c="extract_resume" tabindex="0"><div class="top"><span class="num">1</span><span class="name">Resume structure</span></div><div class="count">×1</div></div><div class="arrow">→</div><div class="call k-write" data-c="identity" tabindex="0"><div class="top"><span class="num">2</span><span class="name">Profile identity</span></div><div class="count">×1</div></div><div class="arrow">→</div><div class="code">Split into claims</div><div class="arrow">→</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× claim</div><div class="note">In the background</div></div></div></div><div class="flow"><div class="ftitle"><b>Add or rescan a GitHub repo</b><span>Repo enabled or scanned</span></div><div class="steps"><div class="code">Fetch README, languages, manifests</div><div class="arrow">→</div><div class="call k-mixed" data-c="gh" tabindex="0"><div class="top"><span class="num">3</span><span class="name">GitHub repo analysis</span></div><div class="count">× repo</div></div><div class="arrow">→</div><div class="call k-embed opt" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× candidate claim</div><div class="note">Duplicate check; skipped if the repo already has claims</div></div><div class="arrow">→</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× new claim</div></div></div></div><div class="flow"><div class="ftitle"><b>Merge a pull request</b><span>GitHub webhook</span></div><div class="steps"><div class="code">Filter: merged, not a bot, repo opted in</div><div class="arrow">→</div><div class="call k-mixed" data-c="pr" tabindex="0"><div class="top"><span class="num">4</span><span class="name">Merged PR claims</span></div><div class="count">× PR</div><div class="note">May decide to skip the PR</div></div><div class="arrow">→</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× claim</div><div class="note">Duplicate check</div></div><div class="arrow">→</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× new claim</div><div class="note">Saved as pending review</div></div><div class="arrow">→</div><div class="call k-embed opt" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">as needed</div><div class="note">After review: re-embed on merge, or fill any missing</div></div></div></div><div class="flow"><div class="ftitle"><b>Type in experience</b><span>Free-text input</span></div><div class="steps"><div class="call k-extract opt" data-c="parse" tabindex="0"><div class="top"><span class="num">5</span><span class="name">Free-text to claims</span></div><div class="count">×1</div><div class="note">Skipped for short input</div></div><div class="arrow">→</div><div class="code">User confirms</div><div class="arrow">→</div><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">× claim</div></div></div></div><div class="flow"><div class="ftitle"><b>Edit a claim</b><span>Claim text changed or claims merged</span></div><div class="steps"><div class="call k-embed" data-c="embed" tabindex="0"><div class="top"><span class="num">12</span><span class="name">Embeddings</span></div><div class="count">×1</div><div class="note">Re-embed</div></div></div></div>
+<h2>Notes</h2><ul>
+<li><b>Advocacy text comes from two places:</b> per-requirement blurbs (call 8) and the letter's advocacy statements (call 9).</li>
+<li><b>Models:</b> the staging/production registry (<code>llm_models.json</code>) sends all 11 LLM tasks to <code>gpt-5.4</code>; the local registry defaults to <code>gpt-5.4-mini</code>. Embeddings default to <code>text-embedding-3-small</code>. Deployed settings were not checked.</li>
+<li><b>Jev:</b> not used by any app flow yet. It has been tested only in the eval harness, for calls 7 and 8.</li>
+<li><b>Scoring mode:</b> shown for the default <code>vector</code> mode. The <code>llm</code> mode instead scores batches of requirements against the full profile.</li>
+<li><b>No caller found in the UI:</b> <code>POST /tailorings/{id}/gap-answer</code> (rescores with call 8) and <code>POST /tailorings/{id}/retry-gap-analysis</code> (call 10).</li>
+<li><b>No caller found in the backend:</b> <code>scan_repo_recent_prs</code> (pull request backfill, call 4) and <code>process_experience</code> (an older resume path, calls 1 and 2).</li>
+</ul></main><template id="d-extract_resume"><div class="dhead k-extract"><span class="num">1</span><h3>Resume structure</h3><code>profile_extraction</code></div><dl class="facts none"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>None identified: extraction</dd></dl><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> </p><details open><summary>Resume text (after code extracts and cleans it)</summary><pre>Alex Chen
+user@example.com | San Francisco, CA
+
+Senior Software Engineer, Acme Corp (01/2021 - present)
+- Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%
+- Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+
+Software Engineer, Beta Technologies, Remote (06/2018 - 12/2020)
+- Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+
+Skills: Python, FastAPI, PostgreSQL, Redis, Docker
+Education: B.S. Computer Science, University of Texas at Austin, 2017</pre></details><details><summary>Rendered user message</summary><pre>Fill in this JSON template using information from the resume below.
+Rules:
+- Keep all keys exactly as shown.
+- Replace empty strings and arrays with extracted values.
+- Add one object per role to work_experience, one per degree.
+- For work_experience, extract every bullet point verbatim — do not summarise, skip, or truncate any bullet. Each bullet must be plain text with no leading bullet character (•, -, *, –, etc.).
+- For work_experience title: use the explicit job title if given. If no title is stated (e.g. a sub-team or division is listed), infer the most appropriate title from context (e.g. &quot;Software Engineer&quot;).
+- For work_experience company: include the employer and team/division if relevant (e.g. &quot;Microsoft – Azure IoT Solutions&quot;).
+- For work_experience location: extract city/state or remote if present (e.g. &quot;New York, NY&quot;). Leave null if not found.
+- For work_experience duration: extract the date range exactly as written (e.g. &quot;Jan 2020 – Apr 2023&quot;). Do not normalise or reformat.
+- For work_experience start_date: normalise the start of the date range to YYYY-MM format (e.g. &quot;2020-01&quot;). Leave null if not determinable.
+- For work_experience end_date: normalise the end of the date range to YYYY-MM format (e.g. &quot;2023-04&quot;). Use null if the role is current, ongoing, or &quot;Present&quot;.
+- For education location: extract city/state of the institution if present. Leave null if not found.
+- For education distinction, extract GPA, honours, or academic distinctions if present (e.g. &quot;3.8 GPA · Magna Cum Laude&quot;). Leave null if not found. If the resume line uses &quot;|&quot; or &quot;,&quot; to separate the degree name from GPA/honours (e.g. &quot;Bachelor of Science in Computer Science | GPA: 3.8 (Magna Cum Laude)&quot;), put only the degree name in &quot;degree&quot; and put the GPA/honours in &quot;distinction&quot;.
+- For education degree: extract the credential received (e.g. &quot;Bachelor of Science in Computer Science&quot;). Leave &quot;&quot; if the person attended but no degree or credential is mentioned.
+- For education year: extract the graduation or completion date as written (e.g. &quot;Graduated Dec 2017&quot;, &quot;May 2019&quot;, &quot;2023&quot;). Leave &quot;&quot; if not found.
+- For education enrollment_date: normalise the start of studies to YYYY-MM or YYYY. Leave null if not determinable.
+- For education completion_date: normalise when attendance ended to YYYY-MM or YYYY — this is neutral and applies whether the person graduated, transferred, or simply stopped attending. Leave null if still ongoing.
+- For education status: infer one of &quot;graduated&quot; (degree received), &quot;pursuing&quot; (currently enrolled, no end date), &quot;transferred&quot; (explicit transfer language or attended without degree + has end date at non-final institution), &quot;attended&quot; (attended with dates but no credential mentioned). Leave null if unclear.
+- For projects start_date: normalise to YYYY-MM or YYYY. Leave null if not found.
+- For projects end_date: normalise to YYYY-MM or YYYY. Use null if the project is ongoing or no end date is stated.
+- For skills.technical, list specific technologies, tools, and languages.
+- For skills.soft, list interpersonal and workplace skills.
+- certifications is a list of strings.
+- For email, extract the candidate&#x27;s contact email address if present. Leave null if not found.
+- For phone, extract the candidate&#x27;s phone number if present. Leave null if not found.
+- For linkedin, extract the LinkedIn profile URL or handle if present (e.g. &quot;linkedin.com/in/username&quot;). Leave null if not found.
+- For location, extract the candidate&#x27;s city and state or country (e.g. &quot;New York, NY&quot;). Leave null if not found.
+- For projects: only populate from an explicitly labeled &quot;Projects&quot;, &quot;Side Projects&quot;, or &quot;Personal Projects&quot; section. Do NOT infer or extract projects from work experience bullets, even if a bullet describes a named system or product. If no such section exists, return [].
+- If a field has no data, leave it as &quot;&quot;, null, or [].
+- Return only the JSON object. No explanation, no code fences.
+
+JSON TEMPLATE:
+{
+  &quot;email&quot;: null,
+  &quot;phone&quot;: null,
+  &quot;linkedin&quot;: null,
+  &quot;location&quot;: null,
+  &quot;work_experience&quot;: [
+    {&quot;title&quot;: &quot;&quot;, &quot;company&quot;: &quot;&quot;, &quot;location&quot;: null, &quot;duration&quot;: &quot;&quot;, &quot;start_date&quot;: null, &quot;end_date&quot;: null, &quot;bullets&quot;: []}
+  ],
+  &quot;skills&quot;: {&quot;technical&quot;: [], &quot;soft&quot;: []},
+  &quot;education&quot;: [{&quot;degree&quot;: &quot;&quot;, &quot;institution&quot;: &quot;&quot;, &quot;location&quot;: null, &quot;year&quot;: &quot;&quot;, &quot;enrollment_date&quot;: null, &quot;completion_date&quot;: null, &quot;status&quot;: null, &quot;distinction&quot;: null}],
+  &quot;projects&quot;: [{&quot;name&quot;: &quot;&quot;, &quot;description&quot;: &quot;&quot;, &quot;technologies&quot;: [], &quot;start_date&quot;: null, &quot;end_date&quot;: null}],
+  &quot;certifications&quot;: []
+}
+
+RESUME:
+Alex Chen
+user@example.com | San Francisco, CA
+
+Senior Software Engineer, Acme Corp (01/2021 - present)
+- Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%
+- Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+
+Software Engineer, Beta Technologies, Remote (06/2018 - 12/2020)
+- Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+
+Skills: Python, FastAPI, PostgreSQL, Redis, Docker
+Education: B.S. Computer Science, University of Texas at Austin, 2017</pre></details><h4>Output example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;email&quot;: &quot;user@example.com&quot;,
+  &quot;phone&quot;: null,
+  &quot;linkedin&quot;: null,
+  &quot;location&quot;: &quot;San Francisco, CA&quot;,
+  &quot;work_experience&quot;: [
+    {
+      &quot;title&quot;: &quot;Senior Software Engineer&quot;,
+      &quot;company&quot;: &quot;Acme Corp&quot;,
+      &quot;location&quot;: null,
+      &quot;duration&quot;: &quot;01/2021 - present&quot;,
+      &quot;start_date&quot;: &quot;2021-01&quot;,
+      &quot;end_date&quot;: null,
+      &quot;bullets&quot;: [
+        &quot;Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%&quot;,
+        &quot;Mentored 3 junior engineers through structured code reviews and weekly 1:1s&quot;
+      ]
+    },
+    {
+      &quot;title&quot;: &quot;Software Engineer&quot;,
+      &quot;company&quot;: &quot;Beta Technologies&quot;,
+      &quot;location&quot;: &quot;Remote&quot;,
+      &quot;duration&quot;: &quot;06/2018 - 12/2020&quot;,
+      &quot;start_date&quot;: &quot;2018-06&quot;,
+      &quot;end_date&quot;: &quot;2020-12&quot;,
+      &quot;bullets&quot;: [
+        &quot;Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse&quot;
+      ]
+    }
+  ],
+  &quot;skills&quot;: {
+    &quot;technical&quot;: [
+      &quot;Python&quot;,
+      &quot;FastAPI&quot;,
+      &quot;PostgreSQL&quot;,
+      &quot;Redis&quot;,
+      &quot;Docker&quot;
+    ],
+    &quot;soft&quot;: []
+  },
+  &quot;education&quot;: [
+    {
+      &quot;degree&quot;: &quot;B.S. Computer Science&quot;,
+      &quot;institution&quot;: &quot;University of Texas at Austin&quot;,
+      &quot;location&quot;: null,
+      &quot;year&quot;: &quot;2017&quot;,
+      &quot;enrollment_date&quot;: null,
+      &quot;completion_date&quot;: &quot;2017&quot;,
+      &quot;status&quot;: &quot;graduated&quot;,
+      &quot;distinction&quot;: null
+    }
+  ],
+  &quot;projects&quot;: [],
+  &quot;certifications&quot;: []
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are a resume parser. You will be given a resume and a JSON template.
+Fill in the template with information extracted from the resume.
+Return only the completed JSON object. Do not add any text outside the JSON.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>Fill in this JSON template using information from the resume below.
+Rules:
+- Keep all keys exactly as shown.
+- Replace empty strings and arrays with extracted values.
+- Add one object per role to work_experience, one per degree.
+- For work_experience, extract every bullet point verbatim — do not summarise, skip, or truncate any bullet. Each bullet must be plain text with no leading bullet character (•, -, *, –, etc.).
+- For work_experience title: use the explicit job title if given. If no title is stated (e.g. a sub-team or division is listed), infer the most appropriate title from context (e.g. &quot;Software Engineer&quot;).
+- For work_experience company: include the employer and team/division if relevant (e.g. &quot;Microsoft – Azure IoT Solutions&quot;).
+- For work_experience location: extract city/state or remote if present (e.g. &quot;New York, NY&quot;). Leave null if not found.
+- For work_experience duration: extract the date range exactly as written (e.g. &quot;Jan 2020 – Apr 2023&quot;). Do not normalise or reformat.
+- For work_experience start_date: normalise the start of the date range to YYYY-MM format (e.g. &quot;2020-01&quot;). Leave null if not determinable.
+- For work_experience end_date: normalise the end of the date range to YYYY-MM format (e.g. &quot;2023-04&quot;). Use null if the role is current, ongoing, or &quot;Present&quot;.
+- For education location: extract city/state of the institution if present. Leave null if not found.
+- For education distinction, extract GPA, honours, or academic distinctions if present (e.g. &quot;3.8 GPA · Magna Cum Laude&quot;). Leave null if not found. If the resume line uses &quot;|&quot; or &quot;,&quot; to separate the degree name from GPA/honours (e.g. &quot;Bachelor of Science in Computer Science | GPA: 3.8 (Magna Cum Laude)&quot;), put only the degree name in &quot;degree&quot; and put the GPA/honours in &quot;distinction&quot;.
+- For education degree: extract the credential received (e.g. &quot;Bachelor of Science in Computer Science&quot;). Leave &quot;&quot; if the person attended but no degree or credential is mentioned.
+- For education year: extract the graduation or completion date as written (e.g. &quot;Graduated Dec 2017&quot;, &quot;May 2019&quot;, &quot;2023&quot;). Leave &quot;&quot; if not found.
+- For education enrollment_date: normalise the start of studies to YYYY-MM or YYYY. Leave null if not determinable.
+- For education completion_date: normalise when attendance ended to YYYY-MM or YYYY — this is neutral and applies whether the person graduated, transferred, or simply stopped attending. Leave null if still ongoing.
+- For education status: infer one of &quot;graduated&quot; (degree received), &quot;pursuing&quot; (currently enrolled, no end date), &quot;transferred&quot; (explicit transfer language or attended without degree + has end date at non-final institution), &quot;attended&quot; (attended with dates but no credential mentioned). Leave null if unclear.
+- For projects start_date: normalise to YYYY-MM or YYYY. Leave null if not found.
+- For projects end_date: normalise to YYYY-MM or YYYY. Use null if the project is ongoing or no end date is stated.
+- For skills.technical, list specific technologies, tools, and languages.
+- For skills.soft, list interpersonal and workplace skills.
+- certifications is a list of strings.
+- For email, extract the candidate&#x27;s contact email address if present. Leave null if not found.
+- For phone, extract the candidate&#x27;s phone number if present. Leave null if not found.
+- For linkedin, extract the LinkedIn profile URL or handle if present (e.g. &quot;linkedin.com/in/username&quot;). Leave null if not found.
+- For location, extract the candidate&#x27;s city and state or country (e.g. &quot;New York, NY&quot;). Leave null if not found.
+- For projects: only populate from an explicitly labeled &quot;Projects&quot;, &quot;Side Projects&quot;, or &quot;Personal Projects&quot; section. Do NOT infer or extract projects from work experience bullets, even if a bullet describes a named system or product. If no such section exists, return [].
+- If a field has no data, leave it as &quot;&quot;, null, or [].
+- Return only the JSON object. No explanation, no code fences.
+
+JSON TEMPLATE:
+{{
+  &quot;email&quot;: null,
+  &quot;phone&quot;: null,
+  &quot;linkedin&quot;: null,
+  &quot;location&quot;: null,
+  &quot;work_experience&quot;: [
+    {{&quot;title&quot;: &quot;&quot;, &quot;company&quot;: &quot;&quot;, &quot;location&quot;: null, &quot;duration&quot;: &quot;&quot;, &quot;start_date&quot;: null, &quot;end_date&quot;: null, &quot;bullets&quot;: []}}
+  ],
+  &quot;skills&quot;: {{&quot;technical&quot;: [], &quot;soft&quot;: []}},
+  &quot;education&quot;: [{{&quot;degree&quot;: &quot;&quot;, &quot;institution&quot;: &quot;&quot;, &quot;location&quot;: null, &quot;year&quot;: &quot;&quot;, &quot;enrollment_date&quot;: null, &quot;completion_date&quot;: null, &quot;status&quot;: null, &quot;distinction&quot;: null}}],
+  &quot;projects&quot;: [{{&quot;name&quot;: &quot;&quot;, &quot;description&quot;: &quot;&quot;, &quot;technologies&quot;: [], &quot;start_date&quot;: null, &quot;end_date&quot;: null}}],
+  &quot;certifications&quot;: []
+}}
+
+RESUME:
+{resume_text}</pre></details><p class="meta">Temperature 0.1</p><h4>JSON structure</h4><details><summary>Response model: ExtractedStructure (JSON Schema)</summary><pre>{
+  &quot;$defs&quot;: {
+    &quot;Education&quot;: {
+      &quot;properties&quot;: {
+        &quot;degree&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Degree&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;institution&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Institution&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;location&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Location&quot;
+        },
+        &quot;year&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Year&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;enrollment_date&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Enrollment Date&quot;
+        },
+        &quot;completion_date&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Completion Date&quot;
+        },
+        &quot;status&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Status&quot;
+        },
+        &quot;distinction&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Distinction&quot;
+        }
+      },
+      &quot;title&quot;: &quot;Education&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    },
+    &quot;ProfileSkills&quot;: {
+      &quot;properties&quot;: {
+        &quot;technical&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Technical&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        },
+        &quot;soft&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Soft&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        }
+      },
+      &quot;title&quot;: &quot;ProfileSkills&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    },
+    &quot;Project&quot;: {
+      &quot;properties&quot;: {
+        &quot;name&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Name&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;description&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Description&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;technologies&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Technologies&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        },
+        &quot;start_date&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Start Date&quot;
+        },
+        &quot;end_date&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;End Date&quot;
+        }
+      },
+      &quot;title&quot;: &quot;Project&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    },
+    &quot;WorkExperience&quot;: {
+      &quot;properties&quot;: {
+        &quot;title&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Title&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;company&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Company&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;location&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Location&quot;
+        },
+        &quot;duration&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Duration&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;start_date&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Start Date&quot;
+        },
+        &quot;end_date&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;End Date&quot;
+        },
+        &quot;bullets&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Bullets&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        }
+      },
+      &quot;title&quot;: &quot;WorkExperience&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    }
+  },
+  &quot;description&quot;: &quot;Step 1 output — raw structured extraction, no prose generation.&quot;,
+  &quot;properties&quot;: {
+    &quot;email&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Email&quot;
+    },
+    &quot;phone&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Phone&quot;
+    },
+    &quot;linkedin&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Linkedin&quot;
+    },
+    &quot;location&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Location&quot;
+    },
+    &quot;work_experience&quot;: {
+      &quot;default&quot;: [],
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/$defs/WorkExperience&quot;
+      },
+      &quot;title&quot;: &quot;Work Experience&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    },
+    &quot;skills&quot;: {
+      &quot;$ref&quot;: &quot;#/$defs/ProfileSkills&quot;,
+      &quot;default&quot;: {
+        &quot;technical&quot;: [],
+        &quot;soft&quot;: []
+      }
+    },
+    &quot;education&quot;: {
+      &quot;default&quot;: [],
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/$defs/Education&quot;
+      },
+      &quot;title&quot;: &quot;Education&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    },
+    &quot;projects&quot;: {
+      &quot;default&quot;: [],
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/$defs/Project&quot;
+      },
+      &quot;title&quot;: &quot;Projects&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    },
+    &quot;certifications&quot;: {
+      &quot;default&quot;: [],
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;string&quot;
+      },
+      &quot;title&quot;: &quot;Certifications&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    }
+  },
+  &quot;title&quot;: &quot;ExtractedStructure&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p>No split identified. The output is text pulled from the resume into nested fields, not a choice among fixed options. The education <code>status</code> field is a fixed set of values, too small a part to justify a second call.</p></template><template id="d-identity"><div class="dhead k-write"><span class="num">2</span><h3>Profile identity</h3><code>profile_identity</code></div><dl class="facts none"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>None: writing</dd></dl><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> Built from the output of call 1. Years of experience are computed in code.</p><details open><summary>Rendered user message</summary><pre>Write title, headline, and summary for this candidate.
+
+CANDIDATE EXPERIENCE SUMMARY:
+Work Experience:
+  Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+Technical skills: Python, FastAPI, PostgreSQL, Redis, Docker
+Education:
+  B.S. Computer Science, University of Texas at Austin, 2017
+
+PRE-COMPUTED EXPERIENCE: 8+ years
+(This figure was computed from date intervals — do not recalculate from dates in the resume.)
+
+Rules:
+- title: current professional title, 2–5 words, based on most recent role. Null if insufficient info.
+- headline: 10–20 words. Must include &quot;8+ years&quot; verbatim. Example format:
+  &quot;Senior Software Engineer with 8+ years in distributed systems and cloud infrastructure.&quot;
+  Adapt wording naturally, but the experience figure must appear exactly as shown above.
+- summary: 2–3 sentence professional summary synthesised from the experience above. Never leave empty.
+- Return only the JSON object. No explanation, no code fences.
+
+JSON TEMPLATE:
+{
+  &quot;title&quot;: null,
+  &quot;headline&quot;: null,
+  &quot;summary&quot;: &quot;&quot;
+}</pre></details><h4>Output example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;title&quot;: &quot;Senior Software Engineer&quot;,
+  &quot;headline&quot;: &quot;Senior Software Engineer with 8+ years building Python APIs and data pipelines.&quot;,
+  &quot;summary&quot;: &quot;Backend engineer focused on Python APIs and PostgreSQL data pipelines. Led a core API rewrite to FastAPI and mentors junior engineers.&quot;
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are a professional resume writer. You will be given a structured summary of a
+candidate&#x27;s work history and a pre-computed years-of-experience figure.
+Write a professional title, headline, and summary. Return only the JSON object.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>Write title, headline, and summary for this candidate.
+
+CANDIDATE EXPERIENCE SUMMARY:
+{experience_summary}
+
+PRE-COMPUTED EXPERIENCE: {yoe_label}
+(This figure was computed from date intervals — do not recalculate from dates in the resume.)
+
+Rules:
+- title: current professional title, 2–5 words, based on most recent role. Null if insufficient info.
+- headline: 10–20 words. Must include &quot;{yoe_label}&quot; verbatim. Example format:
+  &quot;Senior Software Engineer with {yoe_label} in distributed systems and cloud infrastructure.&quot;
+  Adapt wording naturally, but the experience figure must appear exactly as shown above.
+- summary: 2–3 sentence professional summary synthesised from the experience above. Never leave empty.
+- Return only the JSON object. No explanation, no code fences.
+
+JSON TEMPLATE:
+{{
+  &quot;title&quot;: null,
+  &quot;headline&quot;: null,
+  &quot;summary&quot;: &quot;&quot;
+}}</pre></details><p class="meta">Temperature 0.3</p><h4>JSON structure</h4><details><summary>Response model: ProfileIdentity (JSON Schema)</summary><pre>{
+  &quot;description&quot;: &quot;Step 2 output — generated prose fields only.&quot;,
+  &quot;properties&quot;: {
+    &quot;title&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Title&quot;
+    },
+    &quot;headline&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Headline&quot;
+    },
+    &quot;summary&quot;: {
+      &quot;default&quot;: &quot;&quot;,
+      &quot;title&quot;: &quot;Summary&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    }
+  },
+  &quot;title&quot;: &quot;ProfileIdentity&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p>Stays generative: all three fields are written text.</p></template><template id="d-gh"><div class="dhead k-mixed"><span class="num">3</span><h3>GitHub repo analysis</h3><code>github_enrichment</code></div><dl class="facts maybe"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>Possible, not tested</dd></dl><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> One call per repository.</p><details open><summary>Rendered user message</summary><pre>Analyse this GitHub repository and return structured signals.
+
+REPOSITORY: example-user/fastapi-template
+DESCRIPTION: Starter template for FastAPI services
+LANGUAGES: Python (97%), Dockerfile (3%)
+TOPICS: fastapi, template
+
+README (excerpt, up to 3000 chars):
+A FastAPI service template with PostgreSQL via SQLAlchemy, Docker Compose for local runs, and a GitHub Actions workflow that runs tests on every pull request.
+
+DEPENDENCY / CONFIG FILES:
+--- pyproject.toml ---
+dependencies = [&quot;fastapi&quot;, &quot;sqlalchemy&quot;, &quot;psycopg&quot;, &quot;pytest&quot;]
+
+--- docker-compose.yml ---
+services:
+  api: ...
+  db:
+    image: postgres:16
+
+Return JSON matching this schema exactly:
+{
+  &quot;readme_summary&quot;: &quot;2–3 sentences describing what this project does and why.&quot;,
+  &quot;detected_stack&quot;: [&quot;Framework&quot;, &quot;Tool&quot;, &quot;Library&quot;],
+  &quot;project_domain&quot;: &quot;concise domain phrase&quot;,
+  &quot;confidence&quot;: &quot;high | medium | low&quot;,
+  &quot;experience_claims&quot;: [&quot;Past-tense verb + specific action + concrete detail&quot;]
+}</pre></details><h4>Output example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;readme_summary&quot;: &quot;A starter template for FastAPI services backed by PostgreSQL. It includes a local Docker Compose setup and automated tests on pull requests.&quot;,
+  &quot;detected_stack&quot;: [
+    &quot;FastAPI&quot;,
+    &quot;SQLAlchemy&quot;,
+    &quot;PostgreSQL&quot;,
+    &quot;Docker Compose&quot;,
+    &quot;pytest&quot;,
+    &quot;GitHub Actions&quot;
+  ],
+  &quot;project_domain&quot;: &quot;developer tooling&quot;,
+  &quot;confidence&quot;: &quot;high&quot;,
+  &quot;experience_claims&quot;: [
+    &quot;Set up a GitHub Actions workflow running tests on every pull request.&quot;,
+    &quot;Built a Docker Compose environment pairing a FastAPI service with PostgreSQL.&quot;
+  ]
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are a technical analyst. You will be given metadata about a GitHub repository:
+the owner&#x27;s username, repository name and description, programming language breakdown,
+repository topics, a README excerpt, and any dependency manifest files present.
+
+Your task is to extract structured signals that describe what technologies and practices
+this repository demonstrates.
+
+Rules:
+- detected_stack must list specific frameworks, libraries, and tools — not just languages.
+  Good: [&quot;React&quot;, &quot;TypeScript&quot;, &quot;PostgreSQL&quot;, &quot;Docker&quot;, &quot;GitHub Actions&quot;]
+  Bad: [&quot;JavaScript&quot;, &quot;Python&quot;]
+  Use the manifests as your primary signal; supplement with README and topics.
+- readme_summary must be 2–3 sentences capturing what the project does and why.
+  If no README is available, summarise from dependency signals only.
+- project_domain must be a concise phrase describing the product or technical domain.
+  Examples: &quot;developer tooling&quot;, &quot;e-commerce backend&quot;, &quot;data pipeline&quot;, &quot;machine learning&quot;,
+  &quot;mobile app&quot;, &quot;open-source library&quot;, &quot;infrastructure automation&quot;, &quot;SaaS platform&quot;.
+- confidence:
+  &quot;high&quot;   — README present AND at least one manifest file found
+  &quot;medium&quot; — README present OR manifest files found, but not both
+  &quot;low&quot;    — neither README nor manifests; inference from language stats or topics only
+- experience_claims: 0 to 3 concrete, resume-style bullets describing what was built or done.
+  Rules:
+  - Each claim must start with a past-tense verb (Built, Implemented, Designed, Set up, Migrated, ...)
+  - Each claim must add signal beyond detected_stack — do not restate the tech list
+  - Each claim must be grounded in explicit evidence from the README or manifests — do not infer
+  - Each claim must be ≤ 20 words
+  - Return [] if the README / manifests don&#x27;t contain enough concrete detail to make defensible claims
+  Bad: &quot;Used React to build a frontend.&quot; — restates stack, vague
+  Bad: &quot;Implemented best practices.&quot; — no evidence, not specific
+  Good: &quot;Implemented JWT authentication with refresh token rotation and secure cookie storage.&quot;
+  Good: &quot;Set up GitHub Actions CI pipeline running tests and linting on every pull request.&quot;
+- Return only valid JSON matching the schema. No preamble, no code fences, no commentary.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>Analyse this GitHub repository and return structured signals.
+
+REPOSITORY: {owner}/{repo_name}
+DESCRIPTION: {description}
+LANGUAGES: {languages}
+TOPICS: {topics}
+
+README (excerpt, up to 3000 chars):
+{readme}
+
+DEPENDENCY / CONFIG FILES:
+{manifests}
+
+Return JSON matching this schema exactly:
+{{
+  &quot;readme_summary&quot;: &quot;2–3 sentences describing what this project does and why.&quot;,
+  &quot;detected_stack&quot;: [&quot;Framework&quot;, &quot;Tool&quot;, &quot;Library&quot;],
+  &quot;project_domain&quot;: &quot;concise domain phrase&quot;,
+  &quot;confidence&quot;: &quot;high | medium | low&quot;,
+  &quot;experience_claims&quot;: [&quot;Past-tense verb + specific action + concrete detail&quot;]
+}}</pre></details><p class="meta">Temperature 0.1</p><h4>JSON structure</h4><details><summary>Response model: GitHubRepoEnrichment (JSON Schema)</summary><pre>{
+  &quot;description&quot;: &quot;LLM output for a single GitHub repo enrichment call (github_enricher.py).&quot;,
+  &quot;properties&quot;: {
+    &quot;readme_summary&quot;: {
+      &quot;default&quot;: &quot;&quot;,
+      &quot;description&quot;: &quot;2–3 sentence project summary&quot;,
+      &quot;title&quot;: &quot;Readme Summary&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    },
+    &quot;detected_stack&quot;: {
+      &quot;description&quot;: &quot;Specific frameworks, libraries, tools&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;string&quot;
+      },
+      &quot;title&quot;: &quot;Detected Stack&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    },
+    &quot;project_domain&quot;: {
+      &quot;default&quot;: &quot;unknown&quot;,
+      &quot;description&quot;: &quot;Concise domain phrase&quot;,
+      &quot;title&quot;: &quot;Project Domain&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    },
+    &quot;confidence&quot;: {
+      &quot;default&quot;: &quot;low&quot;,
+      &quot;enum&quot;: [
+        &quot;high&quot;,
+        &quot;medium&quot;,
+        &quot;low&quot;
+      ],
+      &quot;title&quot;: &quot;Confidence&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    },
+    &quot;experience_claims&quot;: {
+      &quot;description&quot;: &quot;0–3 concrete, resume-style bullets about what was built or done&quot;,
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;string&quot;
+      },
+      &quot;title&quot;: &quot;Experience Claims&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    }
+  },
+  &quot;title&quot;: &quot;GitHubRepoEnrichment&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p class="warn">A possible split, not built or tested. Jev picks from fixed options and writes no text.</p><table><tr><th>Output field</th><th>Who would produce it</th></tr><tr><td>confidence</td><td>Code could do this: the prompt defines it from whether a README and manifests exist</td></tr><tr><td>project_domain</td><td>Open phrase today; Jev only if turned into a fixed list</td></tr><tr><td>readme_summary, detected_stack, experience_claims</td><td>Generative</td></tr></table></template><template id="d-pr"><div class="dhead k-mixed"><span class="num">4</span><h3>Merged PR claims</h3><code>github_pr_extraction</code></div><dl class="facts maybe"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>Possible, not tested</dd></dl><h4>Example A: a PR with a claim</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> </p><details open><summary>Rendered user message</summary><pre>Extract experience claims from this merged pull request.
+
+REPOSITORY: example-user/orders-service
+PR #42: Cache product lookups in checkout
+
+PR BODY:
+Adds a Redis cache in front of product lookups. p95 checkout latency dropped from 900ms to 340ms in staging.
+
+USER&#x27;S COMMIT MESSAGES (first line only, author-filtered):
+- add redis cache for product lookups
+- invalidate cache on product update
+- add cache hit tests
+
+LABELS: performance
+
+Return JSON matching this schema exactly:
+{
+  &quot;claims&quot;: [
+    {
+      &quot;content&quot;: &quot;First-person, past-tense claim ≤25 words describing outcome&quot;,
+      &quot;claim_type&quot;: &quot;work_experience | skill | project | other&quot;,
+      &quot;confidence&quot;: &quot;high | medium | low&quot;,
+      &quot;technologies&quot;: [&quot;Framework&quot;, &quot;Tool&quot;, &quot;Language&quot;],
+      &quot;pillar&quot;: null
+    }
+  ],
+  &quot;skip_reason&quot;: null
+}
+
+If the PR has no claimable content, return:
+{
+  &quot;claims&quot;: [],
+  &quot;skip_reason&quot;: &quot;brief reason (e.g. dependency bump, doc-only, revert)&quot;
+}</pre></details><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;claims&quot;: [
+    {
+      &quot;content&quot;: &quot;Reduced p95 checkout latency from 900ms to 340ms in staging by adding Redis caching for product lookups.&quot;,
+      &quot;claim_type&quot;: &quot;work_experience&quot;,
+      &quot;confidence&quot;: &quot;high&quot;,
+      &quot;technologies&quot;: [
+        &quot;Redis&quot;
+      ],
+      &quot;pillar&quot;: null
+    }
+  ],
+  &quot;skip_reason&quot;: null
+}</pre><h4>Example B: a PR to skip</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> </p><details><summary>Rendered user message</summary><pre>Extract experience claims from this merged pull request.
+
+REPOSITORY: example-user/orders-service
+PR #43: Bump pytest from 8.1 to 8.2
+
+PR BODY:
+(no description)
+
+USER&#x27;S COMMIT MESSAGES (first line only, author-filtered):
+- bump pytest
+
+LABELS: dependencies
+
+Return JSON matching this schema exactly:
+{
+  &quot;claims&quot;: [
+    {
+      &quot;content&quot;: &quot;First-person, past-tense claim ≤25 words describing outcome&quot;,
+      &quot;claim_type&quot;: &quot;work_experience | skill | project | other&quot;,
+      &quot;confidence&quot;: &quot;high | medium | low&quot;,
+      &quot;technologies&quot;: [&quot;Framework&quot;, &quot;Tool&quot;, &quot;Language&quot;],
+      &quot;pillar&quot;: null
+    }
+  ],
+  &quot;skip_reason&quot;: null
+}
+
+If the PR has no claimable content, return:
+{
+  &quot;claims&quot;: [],
+  &quot;skip_reason&quot;: &quot;brief reason (e.g. dependency bump, doc-only, revert)&quot;
+}</pre></details><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;claims&quot;: [],
+  &quot;skip_reason&quot;: &quot;dependency bump with no functional change&quot;
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are a professional experience analyst. You extract concrete, first-person experience
+claims from GitHub pull request data. Each claim should describe an observable achievement
+or outcome — not implementation details or internal architecture.
+
+Rules for claims:
+- First person, past tense (e.g. &quot;Implemented&quot;, &quot;Reduced&quot;, &quot;Migrated&quot;)
+- One claim per sentence, ≤25 words
+- Describe what was accomplished, not how the code works internally
+- No internal file names, function names, or architecture specifics
+- No generic statements (&quot;Fixed a bug&quot;, &quot;Improved performance&quot;) without specific context
+- technologies captures the stack; content describes the outcome
+
+Confidence mapping:
+- &quot;high&quot; — PR body explicitly states outcome with measurable or specific detail
+- &quot;medium&quot; — clear description of what was done, no quantified outcome
+- &quot;low&quot; — title only; body absent or generic
+
+Return skip_reason (non-null string, claims=[]) for:
+- Dependency bumps / version upgrades with no functional change
+- Reverts (e.g. &quot;Revert #123&quot;)
+- Documentation-only changes (typo fixes, README updates, comment edits)
+- No-body PRs with only generic commit messages (&quot;Update&quot;, &quot;Fix&quot;, &quot;WIP&quot;)
+- Bot-authored PRs or automated changes
+
+Return only valid JSON matching the schema. No preamble, no code fences, no commentary.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>Extract experience claims from this merged pull request.
+
+REPOSITORY: {repo}
+PR #{pr_number}: {pr_title}
+
+PR BODY:
+{pr_body}
+
+USER&#x27;S COMMIT MESSAGES (first line only, author-filtered):
+{commit_messages}
+
+LABELS: {labels}
+
+Return JSON matching this schema exactly:
+{{
+  &quot;claims&quot;: [
+    {{
+      &quot;content&quot;: &quot;First-person, past-tense claim ≤25 words describing outcome&quot;,
+      &quot;claim_type&quot;: &quot;work_experience | skill | project | other&quot;,
+      &quot;confidence&quot;: &quot;high | medium | low&quot;,
+      &quot;technologies&quot;: [&quot;Framework&quot;, &quot;Tool&quot;, &quot;Language&quot;],
+      &quot;pillar&quot;: null
+    }}
+  ],
+  &quot;skip_reason&quot;: null
+}}
+
+If the PR has no claimable content, return:
+{{
+  &quot;claims&quot;: [],
+  &quot;skip_reason&quot;: &quot;brief reason (e.g. dependency bump, doc-only, revert)&quot;
+}}</pre></details><p class="meta">Temperature 0.1</p><h4>JSON structure</h4><details><summary>Response model: PRClaimExtractionResult (JSON Schema)</summary><pre>{
+  &quot;$defs&quot;: {
+    &quot;ClaimDraft&quot;: {
+      &quot;properties&quot;: {
+        &quot;content&quot;: {
+          &quot;title&quot;: &quot;Content&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;claim_type&quot;: {
+          &quot;enum&quot;: [
+            &quot;work_experience&quot;,
+            &quot;skill&quot;,
+            &quot;project&quot;,
+            &quot;other&quot;
+          ],
+          &quot;title&quot;: &quot;Claim Type&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;confidence&quot;: {
+          &quot;enum&quot;: [
+            &quot;high&quot;,
+            &quot;medium&quot;,
+            &quot;low&quot;
+          ],
+          &quot;title&quot;: &quot;Confidence&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;technologies&quot;: {
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Technologies&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        },
+        &quot;pillar&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Pillar&quot;
+        }
+      },
+      &quot;required&quot;: [
+        &quot;content&quot;,
+        &quot;claim_type&quot;,
+        &quot;confidence&quot;,
+        &quot;technologies&quot;
+      ],
+      &quot;title&quot;: &quot;ClaimDraft&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    }
+  },
+  &quot;properties&quot;: {
+    &quot;claims&quot;: {
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/$defs/ClaimDraft&quot;
+      },
+      &quot;title&quot;: &quot;Claims&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    },
+    &quot;skip_reason&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Skip Reason&quot;
+    }
+  },
+  &quot;required&quot;: [
+    &quot;claims&quot;
+  ],
+  &quot;title&quot;: &quot;PRClaimExtractionResult&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p class="warn">A possible split, not built or tested. Jev picks from fixed options and writes no text.</p><table><tr><th>Output field</th><th>Who would produce it</th></tr><tr><td>Skip or keep (skip_reason)</td><td>Jev could decide first; a skipped PR would need no generative call</td></tr><tr><td>claim_type, confidence</td><td>Jev, once the claim text exists</td></tr><tr><td>content, technologies</td><td>Generative</td></tr></table><p>Example B is the case where this might save the most: Jev answers “skip” and nothing else runs.</p></template><template id="d-parse"><div class="dhead k-extract"><span class="num">5</span><h3>Free-text to claims</h3><code>user_input_parse</code></div><dl class="facts none"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>None identified: text splitting</dd></dl><p>Skipped when the text is 200 characters or fewer, or is a single sentence. It is then saved as one claim.</p><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> </p><details open><summary>Rendered user message</summary><pre>Extract atomic professional claims from the following text:
+
+At Acme I led the move of our core API from Django to FastAPI, which cut p99 latency by about 40 percent. I also mentored three junior engineers with weekly one-on-ones. Outside of work I maintain a small command line tool for reading PostgreSQL query logs.
+
+Return: {&quot;claims&quot;: [&quot;...&quot;, &quot;...&quot;]}</pre></details><h4>Output example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> The user reviews this before anything is saved.</p><pre>{
+  &quot;claims&quot;: [
+    &quot;Led the move of the core API from Django to FastAPI at Acme, cutting p99 latency by about 40 percent&quot;,
+    &quot;Mentored three junior engineers with weekly one-on-ones&quot;,
+    &quot;Maintains a small command line tool for reading PostgreSQL query logs&quot;
+  ]
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You extract atomic professional claims from user-written text.
+
+Rules:
+- One specific, concrete statement per claim
+- Do not invent, infer, or embellish — only extract what is explicitly stated
+- Preserve the user&#x27;s own words as closely as possible
+- Split compound statements into separate claims when they describe distinct experiences or skills
+- Do not split a single coherent statement into sub-parts
+- Omit filler phrases that add no professional signal
+
+Return JSON only. No markdown fences. No preamble.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>Extract atomic professional claims from the following text:
+
+{text}
+
+Return: {{&quot;claims&quot;: [&quot;...&quot;, &quot;...&quot;]}}</pre></details><p class="meta">Temperature 0.1</p><h4>JSON structure</h4><details><summary>Response model: ParsedClaims (JSON Schema)</summary><pre>{
+  &quot;description&quot;: &quot;LLM output for user_input_parse: atomic claims extracted from free-text input.&quot;,
+  &quot;properties&quot;: {
+    &quot;claims&quot;: {
+      &quot;default&quot;: [],
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;string&quot;
+      },
+      &quot;title&quot;: &quot;Claims&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    }
+  },
+  &quot;title&quot;: &quot;ParsedClaims&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p>No split identified: the output is the user's own text, split into claims.</p></template><template id="d-jobx"><div class="dhead k-extract"><span class="num">6</span><h3>Job details</h3><code>job_extraction</code></div><dl class="facts none"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>One attempt (uses llm_parse, without the retry wrapper)</dd><dt>Jev split</dt><dd>None identified: extraction</dd></dl><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> A mock posting from the eval set. The title and company hints come from page metadata in code.</p><details><summary>Rendered user message</summary><pre>PRE-EXTRACTED SIGNALS (high-confidence, sourced from page metadata — use these for title and company unless the posting clearly contradicts them):
+title: &quot;Product Designer&quot;
+company: &quot;Linearo&quot;
+
+Fill in this JSON template using information from the job posting below.
+Rules:
+- Keep all keys exactly as shown.
+- Replace empty strings and arrays with extracted values.
+- Use null for string fields with no data, [] for list fields with no data.
+- skills.technical: specific technologies, tools, languages, frameworks, platforms.
+- skills.soft: interpersonal and workplace skills.
+- requirements.required vs requirements.preferred: classify based on section headings and phrasing (&quot;must have&quot;, &quot;nice to have&quot;, etc.).
+- Return only the JSON object. No explanation, no code fences.
+
+JSON TEMPLATE:
+{
+  &quot;company&quot;: null,
+  &quot;title&quot;: null,
+  &quot;responsibilities&quot;: [],
+  &quot;requirements&quot;: {&quot;required&quot;: [], &quot;preferred&quot;: []},
+  &quot;skills&quot;: {&quot;technical&quot;: [], &quot;soft&quot;: []}
+}
+
+JOB POSTING:
+Product Designer @ Linearo
+
+* [![Linearo]()](https://www.linearo.com/)
+
+# Product Designer
+
+## Location
+
+Remote (EU and US time zones)
+
+## Employment Type
+
+Full time
+
+## Location Type
+
+Hybrid
+
+## Department
+
+Design
+
+# About Linearo
+
+Linearo is the issue tracker built for modern product teams. We&#x27;re a remote team of 60 that believes in building software with care. Our customers love our speed and focus, and we want to keep raising the bar.
+
+## The role
+
+We&#x27;re hiring a Product Designer to own the experience of core workflows used daily by hundreds of thousands of people. You&#x27;ll work in a small cross-functional team with engineers and a product manager, from the first sketch to the shipped pixel.
+
+## What you&#x27;ll do
+
+* Design complete features end to end: research, flows, interaction details and visual design.
+
+* Prototype in code or in Figma to test ideas quickly with real users.
+
+* Contribute to our design system, and evolve its components as the product grows.
+
+* Partner with engineering to craft details such as motion, keyboard shortcuts and empty states.
+
+* Present your work clearly and incorporate critique from the whole company.
+
+## About you
+
+* 5+ years of product design experience, with a portfolio of shipped work on complex software.
+
+* Strong systems thinking, with an eye for hierarchy, typography and interaction.
+
+* Experience working closely with engineers and shipping iteratively.
+
+* Comfortable with Figma and with learning new tools.
+
+## Bonus
+
+* Experience designing for developers or other expert users.
+
+* You can code in HTML, CSS or React.
+
+## Compensation
+
+$150,000 - $190,000 depending on experience, plus equity. We hire globally and adjust ranges by region.
+
+## Benefits
+
+Four-day-ish weeks in summer, a home-office budget, annual team retreats, and the best keyboard we can find.
+
+Linearo is an equal opportunity employer. We encourage candidates from all backgrounds to apply.</pre></details><h4>Output example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> Shortened.</p><pre>{
+  &quot;company&quot;: &quot;Linearo&quot;,
+  &quot;title&quot;: &quot;Product Designer&quot;,
+  &quot;responsibilities&quot;: [
+    &quot;Design complete features end to end&quot;,
+    &quot;Prototype in code or Figma and test with users&quot;,
+    &quot;Contribute to the design system&quot;
+  ],
+  &quot;requirements&quot;: {
+    &quot;required&quot;: [
+      &quot;5+ years of product design experience with a portfolio of shipped complex software&quot;,
+      &quot;Strong systems thinking&quot;,
+      &quot;Comfortable with Figma&quot;
+    ],
+    &quot;preferred&quot;: [
+      &quot;Experience designing for developers or expert users&quot;,
+      &quot;Can code in HTML, CSS or React&quot;
+    ]
+  },
+  &quot;skills&quot;: {
+    &quot;technical&quot;: [
+      &quot;Figma&quot;,
+      &quot;HTML&quot;,
+      &quot;CSS&quot;,
+      &quot;React&quot;
+    ],
+    &quot;soft&quot;: [
+      &quot;Presenting work&quot;,
+      &quot;Incorporating critique&quot;
+    ]
+  }
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are an AI expert in extracting structured job posting data. Return only a JSON object matching the canonical schema.
+
+Rules:
+- Return valid JSON only; no markdown or explanations.
+- Use null for missing scalar fields, [] for missing lists.
+- Normalize skills and responsibilities for clarity.
+- Separate required vs preferred qualifications, technical vs soft skills.
+- If unsure about a field, leave it null/empty.
+
+Requirements classification:
+- Preferred phrases: &quot;nice to have&quot;, &quot;preferred&quot;, &quot;bonus&quot;, &quot;pluses&quot;, &quot;helpful but not required&quot;, &quot;optional&quot;, &quot;not required&quot;
+- Required phrases: &quot;required&quot;, &quot;must have&quot;, &quot;minimum qualifications&quot;, &quot;basic qualifications&quot;, &quot;you must&quot;, &quot;we require&quot;, &quot;requirements&quot;
+- If a qualification appears under a preferred-labeled section, place it in requirements.preferred.
+
+Technical skills:
+- Include all explicit technologies, tools, languages, frameworks, cloud providers, and platforms.
+- Treat proper nouns and branded tools as technical skills (AWS, Cloudflare, Terraform, TypeScript, React, Kubernetes).
+- Do not generalize; extract exact names even outside Skills sections.
+- Deduplicate while preserving capitalization.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>{hints_block}Fill in this JSON template using information from the job posting below.
+Rules:
+- Keep all keys exactly as shown.
+- Replace empty strings and arrays with extracted values.
+- Use null for string fields with no data, [] for list fields with no data.
+- skills.technical: specific technologies, tools, languages, frameworks, platforms.
+- skills.soft: interpersonal and workplace skills.
+- requirements.required vs requirements.preferred: classify based on section headings and phrasing (&quot;must have&quot;, &quot;nice to have&quot;, etc.).
+- Return only the JSON object. No explanation, no code fences.
+
+JSON TEMPLATE:
+{{
+  &quot;company&quot;: null,
+  &quot;title&quot;: null,
+  &quot;responsibilities&quot;: [],
+  &quot;requirements&quot;: {{&quot;required&quot;: [], &quot;preferred&quot;: []}},
+  &quot;skills&quot;: {{&quot;technical&quot;: [], &quot;soft&quot;: []}}
+}}
+
+JOB POSTING:
+{job_markdown}</pre></details><p class="meta">Temperature 0.2</p><h4>JSON structure</h4><details><summary>Response model: ExtractedJob (JSON Schema)</summary><pre>{
+  &quot;$defs&quot;: {
+    &quot;JobRequirements&quot;: {
+      &quot;properties&quot;: {
+        &quot;required&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Required&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        },
+        &quot;preferred&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Preferred&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        }
+      },
+      &quot;title&quot;: &quot;JobRequirements&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    },
+    &quot;JobSkills&quot;: {
+      &quot;properties&quot;: {
+        &quot;technical&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Technical&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        },
+        &quot;soft&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Soft&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        }
+      },
+      &quot;title&quot;: &quot;JobSkills&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    }
+  },
+  &quot;properties&quot;: {
+    &quot;company&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Company&quot;
+    },
+    &quot;title&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Title&quot;
+    },
+    &quot;responsibilities&quot;: {
+      &quot;default&quot;: [],
+      &quot;items&quot;: {
+        &quot;type&quot;: &quot;string&quot;
+      },
+      &quot;title&quot;: &quot;Responsibilities&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    },
+    &quot;requirements&quot;: {
+      &quot;$ref&quot;: &quot;#/$defs/JobRequirements&quot;,
+      &quot;default&quot;: {
+        &quot;required&quot;: [],
+        &quot;preferred&quot;: []
+      }
+    },
+    &quot;skills&quot;: {
+      &quot;$ref&quot;: &quot;#/$defs/JobSkills&quot;,
+      &quot;default&quot;: {
+        &quot;technical&quot;: [],
+        &quot;soft&quot;: []
+      }
+    }
+  },
+  &quot;title&quot;: &quot;ExtractedJob&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p>No split identified: extraction. Sorting requirements into required or preferred is a classification, but it happens inside the extraction.</p></template><template id="d-bounds"><div class="dhead k-decide"><span class="num">7</span><h3>Posting boundaries</h3><code>job_bounds</code></div><dl class="facts tested"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>2 attempts; on failure the whole page is kept</dd><dt>Jev split</dt><dd>Tested: Jev could replace the whole call (no text to write)</dd></dl><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> Mock posting “ashby-02”, shown with line numbers. The app's prompt receives it without them.</p><details><summary>Page markdown</summary><pre>1| Product Designer @ Linearo
+   2| 
+   3| * [![Linearo]()](https://www.linearo.com/)
+   4| 
+   5| # Product Designer
+   6| 
+   7| ## Location
+   8| 
+   9| Remote (EU and US time zones)
+  10| 
+  11| ## Employment Type
+  12| 
+  13| Full time
+  14| 
+  15| ## Location Type
+  16| 
+  17| Hybrid
+  18| 
+  19| ## Department
+  20| 
+  21| Design
+  22| 
+  23| # About Linearo
+  24| 
+  25| Linearo is the issue tracker built for modern product teams. We&#x27;re a remote team of 60 that believes in building software with care. Our customers love our speed and focus, and we want to keep raising the bar.
+  26| 
+  27| ## The role
+  28| 
+  29| We&#x27;re hiring a Product Designer to own the experience of core workflows used daily by hundreds of thousands of people. You&#x27;ll work in a small cross-functional team with engineers and a product manager, from the first sketch to the shipped pixel.
+  30| 
+  31| ## What you&#x27;ll do
+  32| 
+  33| * Design complete features end to end: research, flows, interaction details and visual design.
+  34| 
+  35| * Prototype in code or in Figma to test ideas quickly with real users.
+  36| 
+  37| * Contribute to our design system, and evolve its components as the product grows.
+  38| 
+  39| * Partner with engineering to craft details such as motion, keyboard shortcuts and empty states.
+  40| 
+  41| * Present your work clearly and incorporate critique from the whole company.
+  42| 
+  43| ## About you
+  44| 
+  45| * 5+ years of product design experience, with a portfolio of shipped work on complex software.
+  46| 
+  47| * Strong systems thinking, with an eye for hierarchy, typography and interaction.
+  48| 
+  49| * Experience working closely with engineers and shipping iteratively.
+  50| 
+  51| * Comfortable with Figma and with learning new tools.
+  52| 
+  53| ## Bonus
+  54| 
+  55| * Experience designing for developers or other expert users.
+  56| 
+  57| * You can code in HTML, CSS or React.
+  58| 
+  59| ## Compensation
+  60| 
+  61| $150,000 - $190,000 depending on experience, plus equity. We hire globally and adjust ranges by region.
+  62| 
+  63| ## Benefits
+  64| 
+  65| Four-day-ish weeks in summer, a home-office budget, annual team retreats, and the best keyboard we can find.
+  66| 
+  67| Linearo is an equal opportunity employer. We encourage candidates from all backgrounds to apply.</pre></details><p>Labeled answer: keep lines <b>5 to 65</b>.</p><h4>Generative (the app&#x27;s approach): returns text anchors</h4><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4, 1063 ms; code then keeps lines 5 to 65</p><pre>{
+  &quot;end_anchor&quot;: &quot;annual team retreats, and the best keyboard we can find.&quot;,
+  &quot;start_anchor&quot;: &quot;# Product Designer\n\n## Location\n\nRemote (EU and US time zones)&quot;
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini, 704 ms; code then keeps lines 1 to 67</p><pre>{
+  &quot;end_anchor&quot;: &quot;Linearo is an equal opportunity employer. We encourage candidates from all backgrounds to apply.&quot;,
+  &quot;start_anchor&quot;: &quot;Product Designer&quot;
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are analyzing a job posting page that has been converted to markdown.
+Your task is to identify exactly where the actual job description content starts and ends.
+
+A real job posting contains: job title, company intro, responsibilities, requirements/qualifications, skills, benefits, compensation, and any culture or values sections that appear as part of the posting body.
+
+Content to EXCLUDE from the actual job description:
+- Page navigation, site headers, breadcrumbs (&quot;View all jobs&quot;, company logo links)
+- Application forms (fields like First name, Last name, Email, Resume upload, cover letter, dropdowns)
+- EEO / ITAR / legal compliance boilerplate (Equal Opportunity statements, non-discrimination policies)
+- &quot;Ready to apply?&quot; / &quot;Powered by Gem/Ashby/Greenhouse&quot; footers
+- &quot;Voluntary Self-Identification&quot; surveys
+- Cookie banners, language selectors
+
+Important: the end boundary should be placed after all substantive job content — including compensation ranges and any culture or values sections that appear before the EEO/legal block. Only cut before EEO boilerplate, application forms, or site footers.
+
+Return a JSON object with two keys:
+- &quot;start_anchor&quot;: the verbatim first 8-12 words of the actual job description content.
+  Use null if the content starts at the very beginning of the markdown.
+- &quot;end_anchor&quot;: the verbatim last 8-12 words of the actual job description content,
+  just before any application form or trailing boilerplate begins.
+  Use null if the content runs all the way to the end.
+
+Rules:
+- Anchors must be EXACT verbatim substrings copied from the markdown — they are used for text search.
+- Choose phrases that appear only once in the document.
+- Do not paraphrase, summarize, or invent text.
+- Return only valid JSON. No explanation, no code fences.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>JOB PAGE MARKDOWN:
+{markdown}</pre></details><p class="meta">Temperature 0.0</p><h4>JSON structure</h4><details><summary>Response model: JobContentBounds (JSON Schema)</summary><pre>{
+  &quot;properties&quot;: {
+    &quot;start_anchor&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Start Anchor&quot;
+    },
+    &quot;end_anchor&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;End Anchor&quot;
+    }
+  },
+  &quot;title&quot;: &quot;JobContentBounds&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p class="warn">Tested in a probe only (30 mock pages). No approach won outright.</p><p><b>Jev, line by line:</b> one keep/drop question per line, all in one request.</p><details><summary>Request shape (one of the questions shown; state shortened)</summary><pre>{
+  &quot;model&quot;: &quot;jev-1.14.0&quot;,
+  &quot;state&quot;: &quot;A job posting web page converted to markdown, with line numbers:\n   1| Product Designer @ Linearo\n   2| \n   3| * [![Linearo]()](https://www.linearo.com/)\n   4| \n   5| # Product Designer\n   6| \n   7| ## Location\n   8| \n   9| Remote (EU and US time zones)\n  10| \n  11| ## Employment Type\n  12| \n  13| Full time\n  14| \n  15| ## Location Type\n  16| \n  17| Hybrid\n  18| \n  19| ## Department\n  20| \n  21| D …&quot;,
+  &quot;questions&quot;: {
+    &quot;line_3&quot;: {
+      &quot;type&quot;: &quot;choice&quot;,
+      &quot;instructions&quot;: &quot;Is line 3 part of the job posting? A real job posting includes the job title, company intro, responsibilities, requirements and qualifications, skills, benefits, compensation, and any culture or values sections that are part of the posting body. It excludes page navigation, site headers and breadcrumbs, application forms, EEO, ITAR and other legal compliance boilerplate, \&quot;ready to apply\&quot; and \&quot;powered by\&quot; footers, voluntary self-identification surveys, cookie banners and language selectors. The posting ends after all substantive content, including compensation and culture sections that come before the legal block.&quot;,
+      &quot;criteria&quot;: {
+        &quot;keep&quot;: &quot;The line is part of the job posting.&quot;,
+        &quot;drop&quot;: &quot;The line is page furniture, a form, legal boilerplate or a footer.&quot;
+      }
+    }
+  }
+}</pre></details><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0, 110 ms. Probability of “keep” per line; code keeps lines 1 to 65.</p><details><summary>Stored answer (probabilities only)</summary><pre>{
+  &quot;keep_probability&quot;: {
+    &quot;1&quot;: 1.0,
+    &quot;11&quot;: 0.98,
+    &quot;13&quot;: 1.0,
+    &quot;15&quot;: 0.98,
+    &quot;17&quot;: 0.98,
+    &quot;19&quot;: 0.97,
+    &quot;21&quot;: 0.98,
+    &quot;23&quot;: 1.0,
+    &quot;25&quot;: 1.0,
+    &quot;27&quot;: 0.98,
+    &quot;29&quot;: 1.0,
+    &quot;3&quot;: 0.32,
+    &quot;31&quot;: 1.0,
+    &quot;33&quot;: 1.0,
+    &quot;35&quot;: 1.0,
+    &quot;37&quot;: 1.0,
+    &quot;39&quot;: 1.0,
+    &quot;41&quot;: 1.0,
+    &quot;43&quot;: 1.0,
+    &quot;45&quot;: 1.0,
+    &quot;47&quot;: 1.0,
+    &quot;49&quot;: 1.0,
+    &quot;5&quot;: 1.0,
+    &quot;51&quot;: 1.0,
+    &quot;53&quot;: 1.0,
+    &quot;55&quot;: 1.0,
+    &quot;57&quot;: 1.0,
+    &quot;59&quot;: 1.0,
+    &quot;61&quot;: 1.0,
+    &quot;63&quot;: 0.99,
+    &quot;65&quot;: 1.0,
+    &quot;67&quot;: 0.19,
+    &quot;7&quot;: 0.99,
+    &quot;9&quot;: 1.0
+  }
+}</pre></details><p><b>Jev, first and last line:</b> two questions.</p><details><summary>Request shape (options shortened; state shortened)</summary><pre>{
+  &quot;model&quot;: &quot;jev-1.14.0&quot;,
+  &quot;state&quot;: &quot;A job posting web page converted to markdown, with line numbers:\n   1| Product Designer @ Linearo\n   2| \n   3| * [![Linearo]()](https://www.linearo.com/)\n   4| \n   5| # Product Designer\n   6| \n   7| # …&quot;,
+  &quot;questions&quot;: {
+    &quot;first&quot;: {
+      &quot;type&quot;: &quot;choice&quot;,
+      &quot;instructions&quot;: &quot;Which line number is the first line of the job posting? A real job posting includes the job title, company intro, responsibilities, requirements and qualifications, skills, benefits, compensation, and any culture or values sections that are part of the posting body. It excludes page navigation, site headers and breadcrumbs, application forms, EEO, ITAR and other legal compliance boilerplate, \&quot;ready to apply\&quot; and \&quot;powered by\&quot; footers, voluntary self-identification surveys, cookie banners and language selectors. The posting ends after all substantive content, including compensation and culture sections that come before the legal block.&quot;,
+      &quot;criteria&quot;: {
+        &quot;1&quot;: null,
+        &quot;3&quot;: null,
+        &quot;…&quot;: &quot;one option per non-blank line&quot;,
+        &quot;67&quot;: null
+      }
+    },
+    &quot;last&quot;: {
+      &quot;type&quot;: &quot;choice&quot;,
+      &quot;instructions&quot;: &quot;Which line number is the last line of the job posting? A real job posting includes the job title, company intro, responsibilities, requirements and qualifications, skills, benefits, compensation, and any culture or values sections that are part of the posting body. It excludes page navigation, site headers and breadcrumbs, application forms, EEO, ITAR and other legal compliance boilerplate, \&quot;ready to apply\&quot; and \&quot;powered by\&quot; footers, voluntary self-identification surveys, cookie banners and language selectors. The posting ends after all substantive content, including compensation and culture sections that come before the legal block.&quot;,
+      &quot;criteria&quot;: {
+        &quot;1&quot;: null,
+        &quot;3&quot;: null,
+        &quot;…&quot;: &quot;one option per non-blank line&quot;,
+        &quot;67&quot;: null
+      }
+    }
+  }
+}</pre></details><p class="srcline"><span class="src rec">Recorded model output</span> 209 ms; code keeps lines 1 to 65</p><pre>{
+  &quot;first&quot;: 1,
+  &quot;last&quot;: 65
+}</pre><p>The line-by-line rule that keeps one continuous section cut real content on 4 of the 30 pages, though Jev had marked those lines to keep. Details: <code>planning/results/job_bounds.md</code>.</p></template><template id="d-score"><div class="dhead k-mixed"><span class="num">8</span><h3>Requirement scoring</h3><code>chunk_matching</code></div><dl class="facts tested"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>Tested: score and semantic type; text stays generative</dd></dl><p>One call per requirement in the default <code>vector</code> mode. It currently classifies and writes in the same reply.</p><h4>Examples (input, today&#x27;s output, split output)</h4><details class="ex" open><summary>Partial match: same score, different type</summary><p>Both approaches score this partial. They differ on semantic type: the combined call says job_requirement and Jev says role_description.</p><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> Requirement plus the retrieved experience.</p><details><summary>Rendered user message (app prompt)</summary><pre>[CANDIDATE]
+Name: Alex Chen
+Pronouns: they/them — use these when referring to the candidate in third person.
+
+[COMPUTED SIGNALS — treat as ground truth]
+Total professional experience: 8.7 years
+Roles (chronological):
+  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]
+GitHub repos: 3 imported
+
+JOB REQUIREMENT:
+[BULLET] Build and maintain the services that power connections between Notiono and external systems, including OAuth flows, webhooks and sync pipelines.
+
+RELEVANT EXPERIENCE (top-14 results by semantic similarity):
+Beta Technologies | Software Engineer  (06/2018 - 12/2020)
+  • Developed internal REST APIs consumed by 3 product teams
+  • Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+  • Maintained AWS Lambda functions for async event processing
+
+Acme Corp | Senior Software Engineer  (01/2021 - present)
+  • Collaborated with product and design to ship self-serve onboarding, reducing support tickets by 30%
+  • Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+  • Drove adoption of Docker Compose for local development across a team of 12 engineers
+
+Gamma Startup | Junior Software Engineer  (01/2018 - 05/2018)
+  • Built CRUD endpoints in Flask for an early-stage B2B SaaS product
+  • Fixed bugs and wrote unit tests for a payment integration
+
+GitHub: fastapi-template
+  Skills: FastAPI  [github: fastapi-template]
+
+GitHub: csv-to-api
+  Skills: FastAPI  [github: csv-to-api]
+
+Skills
+  • REST APIs, FastAPI, AWS (S3, Lambda, SQS), cross-functional collaboration  [resume]
+
+Score this single requirement. Return a JSON object with exactly one result:
+{&quot;results&quot;: [{&quot;score&quot;: 2|1|0|-1, &quot;rationale&quot;: &quot;...&quot;, &quot;advocacy_blurb&quot;: &quot;1-2 sentence personal advocacy or null&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]|[&quot;github&quot;]|[&quot;resume&quot;,&quot;github&quot;]|[], &quot;should_render&quot;: true|false, &quot;include_in_scoring&quot;: true|false, &quot;semantic_type&quot;: &quot;job_requirement|role_description|company_description|compensation|location|application_info|legal|other&quot;}]}</pre></details><div class="two"><div><h5>Today: one generative call</h5><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini</p><pre>{
+  &quot;results&quot;: [
+    {
+      &quot;advocacy_blurb&quot;: &quot;Alex brings relevant backend integration experience from Beta Technologies, where they built internal REST APIs, third-party API ingestion pipelines, and async event processing on AWS Lambda. While the profile does not explicitly show OAuth or webhook work, their background is closely aligned with the kind of services that connect internal systems to external ones.&quot;,
+      &quot;experience_sources&quot;: [
+        &quot;resume&quot;
+      ],
+      &quot;include_in_scoring&quot;: true,
+      &quot;rationale&quot;: &quot;Alex has adjacent experience building internal REST APIs, ETL pipelines that ingest from third-party APIs, and AWS Lambda-based async event processing, but there is no explicit evidence of OAuth implementation, webhook handling, or sync pipeline ownership for external integrations.&quot;,
+      &quot;score&quot;: 1,
+      &quot;semantic_type&quot;: &quot;job_requirement&quot;,
+      &quot;should_render&quot;: true
+    }
+  ]
+}</pre></div><div><h5>Split: Jev classifies, a model writes</h5><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 score, 81 ms</p><pre>answer q (match score)
+{
+  &quot;choice&quot;: &quot;1&quot;,
+  &quot;probabilities&quot;: {
+    &quot;-1&quot;: 0.01,
+    &quot;0&quot;: 0.07,
+    &quot;1&quot;: 0.68,
+    &quot;2&quot;: 0.24
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 semantic type, from a separate test</p><pre>{
+  &quot;choice&quot;: &quot;role_description&quot;,
+  &quot;probabilities&quot;: {
+    &quot;application_info&quot;: 0.0,
+    &quot;company_description&quot;: 0.0,
+    &quot;compensation&quot;: 0.0,
+    &quot;job_requirement&quot;: 0.02,
+    &quot;legal&quot;: 0.0,
+    &quot;location&quot;: 0.0,
+    &quot;other&quot;: 0.01,
+    &quot;role_description&quot;: 0.97
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini writer, using the test probe's writing prompt</p><pre>{
+  &quot;advocacy_blurb&quot;: &quot;Alex has a strong foundation in integration-heavy backend work, including REST APIs, third-party API ingestion, AWS Lambda event processing, and a payment integration. Their experience maintaining services that move data between systems would translate well to building the kinds of connection services this role needs, even though the evidence doesn’t specifically show OAuth or webhook ownership.&quot;,
+  &quot;disputes_score&quot;: false,
+  &quot;rationale&quot;: &quot;Partial match: Alex has clear evidence of building and maintaining backend services and integrations, including internal REST APIs, ETL pipelines ingesting data from third-party APIs, AWS Lambda event processing, and a payment integration. What’s missing is direct evidence of OAuth flows, webhooks, or sync pipelines specifically for connecting Notiono to external systems.&quot;
+}</pre></div></div></details><details class="ex"><summary>Strong match: same score and type</summary><p>Both approaches score this strong and call it a job requirement.</p><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> Requirement plus the retrieved experience.</p><details><summary>Rendered user message (app prompt)</summary><pre>[CANDIDATE]
+Name: Alex Chen
+Pronouns: they/them — use these when referring to the candidate in third person.
+
+[COMPUTED SIGNALS — treat as ground truth]
+Total professional experience: 8.7 years
+Roles (chronological):
+  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]
+GitHub repos: 3 imported
+
+JOB REQUIREMENT:
+[BULLET] Are proficient in Python and have experience with web frameworks such as FastAPI.
+
+RELEVANT EXPERIENCE (top-14 results by semantic similarity):
+Acme Corp | Senior Software Engineer  (01/2021 - present)
+  • Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%
+  • Designed and implemented a multi-tenant job queue using Redis and Celery, processing 500k tasks/day
+  • Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+
+Gamma Startup | Junior Software Engineer  (01/2018 - 05/2018)
+  • Built CRUD endpoints in Flask for an early-stage B2B SaaS product
+
+Beta Technologies | Software Engineer  (06/2018 - 12/2020)
+  • Developed internal REST APIs consumed by 3 product teams
+  • Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+  • Maintained AWS Lambda functions for async event processing
+
+Bachelor of Science in Computer Science | University of Texas at Austin  (2017)
+  • Bachelor of Science in Computer Science, University of Texas at Austin, 2017
+
+GitHub: fastapi-template
+  Skills: FastAPI, Python  [github: fastapi-template]
+
+GitHub: csv-to-api
+  Skills: FastAPI  [github: csv-to-api]
+
+Skills
+  • FastAPI, Flask, Python  [resume]
+
+Score this single requirement. Return a JSON object with exactly one result:
+{&quot;results&quot;: [{&quot;score&quot;: 2|1|0|-1, &quot;rationale&quot;: &quot;...&quot;, &quot;advocacy_blurb&quot;: &quot;1-2 sentence personal advocacy or null&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]|[&quot;github&quot;]|[&quot;resume&quot;,&quot;github&quot;]|[], &quot;should_render&quot;: true|false, &quot;include_in_scoring&quot;: true|false, &quot;semantic_type&quot;: &quot;job_requirement|role_description|company_description|compensation|location|application_info|legal|other&quot;}]}</pre></details><div class="two"><div><h5>Today: one generative call</h5><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini</p><pre>{
+  &quot;results&quot;: [
+    {
+      &quot;advocacy_blurb&quot;: &quot;Alex is a strong fit here: they have hands-on Python experience in production ETL work and directly led a backend rewrite to FastAPI at Acme. Their resume and GitHub both show FastAPI and Python in real projects, not just in a skills list.&quot;,
+      &quot;experience_sources&quot;: [
+        &quot;resume&quot;,
+        &quot;github&quot;
+      ],
+      &quot;include_in_scoring&quot;: true,
+      &quot;rationale&quot;: &quot;Alex has explicit Python experience in ETL pipelines and lists Python in skills, and they have direct FastAPI experience from rewriting the core API from Django to FastAPI plus GitHub projects using FastAPI.&quot;,
+      &quot;score&quot;: 2,
+      &quot;semantic_type&quot;: &quot;job_requirement&quot;,
+      &quot;should_render&quot;: true
+    }
+  ]
+}</pre></div><div><h5>Split: Jev classifies, a model writes</h5><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 score, 81 ms</p><pre>answer q (match score)
+{
+  &quot;choice&quot;: &quot;2&quot;,
+  &quot;probabilities&quot;: {
+    &quot;-1&quot;: 0.03,
+    &quot;0&quot;: 0.0,
+    &quot;1&quot;: 0.01,
+    &quot;2&quot;: 0.96
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 semantic type, from a separate test</p><pre>{
+  &quot;choice&quot;: &quot;job_requirement&quot;,
+  &quot;probabilities&quot;: {
+    &quot;application_info&quot;: 0.0,
+    &quot;company_description&quot;: 0.0,
+    &quot;compensation&quot;: 0.0,
+    &quot;job_requirement&quot;: 1.0,
+    &quot;legal&quot;: 0.0,
+    &quot;location&quot;: 0.0,
+    &quot;other&quot;: 0.0,
+    &quot;role_description&quot;: 0.0
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini writer, using the test probe's writing prompt</p><pre>{
+  &quot;advocacy_blurb&quot;: &quot;Alex brings clear, hands-on Python and FastAPI experience from both production backend work and earlier Flask API development. Their backend rewrite of the core API from Django to FastAPI, plus Python ETL and API work, gives them a strong foundation for contributing quickly in a FastAPI-based environment.&quot;,
+  &quot;disputes_score&quot;: false,
+  &quot;rationale&quot;: &quot;Strong match: the evidence shows Alex is proficient in Python and has direct experience with web frameworks, including a backend rewrite from Django to FastAPI, CRUD endpoints built in Flask, and GitHub skills listing FastAPI and Python. This fully satisfies the requirement with multiple concrete examples of both the language and relevant framework experience.&quot;
+}</pre></div></div></details><details class="ex"><summary>Disagreement: partial or gap (Java)</summary><p>The combined call says partial; Jev says gap. The app's rubric says not to infer a specific tool from related experience.</p><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> Requirement plus the retrieved experience.</p><details><summary>Rendered user message (app prompt)</summary><pre>[CANDIDATE]
+Name: Alex Chen
+Pronouns: they/them — use these when referring to the candidate in third person.
+
+[COMPUTED SIGNALS — treat as ground truth]
+Total professional experience: 8.7 years
+Roles (chronological):
+  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]
+GitHub repos: 3 imported
+
+JOB REQUIREMENT:
+[BULLET] Strong object-oriented programming skills in Java.
+
+RELEVANT EXPERIENCE (top-14 results by semantic similarity):
+Bachelor of Science in Computer Science | University of Texas at Austin  (2017)
+  • Bachelor of Science in Computer Science, University of Texas at Austin, 2017
+
+Acme Corp | Senior Software Engineer  (01/2021 - present)
+  • Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+  • Designed and implemented a multi-tenant job queue using Redis and Celery, processing 500k tasks/day
+  • Drove adoption of Docker Compose for local development across a team of 12 engineers
+  • Collaborated with product and design to ship self-serve onboarding, reducing support tickets by 30%
+
+Beta Technologies | Software Engineer  (06/2018 - 12/2020)
+  • Developed internal REST APIs consumed by 3 product teams
+  • Introduced automated integration tests that caught 4 regressions before production deploys
+
+Gamma Startup | Junior Software Engineer  (01/2018 - 05/2018)
+  • Fixed bugs and wrote unit tests for a payment integration
+
+GitHub: fastapi-template
+  Skills: PostgreSQL, Python  [github: fastapi-template]
+
+GitHub: pg-query-log
+  Skills: PostgreSQL  [github: pg-query-log]
+
+Skills
+  • Git, PostgreSQL, Python  [resume]
+
+Score this single requirement. Return a JSON object with exactly one result:
+{&quot;results&quot;: [{&quot;score&quot;: 2|1|0|-1, &quot;rationale&quot;: &quot;...&quot;, &quot;advocacy_blurb&quot;: &quot;1-2 sentence personal advocacy or null&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]|[&quot;github&quot;]|[&quot;resume&quot;,&quot;github&quot;]|[], &quot;should_render&quot;: true|false, &quot;include_in_scoring&quot;: true|false, &quot;semantic_type&quot;: &quot;job_requirement|role_description|company_description|compensation|location|application_info|legal|other&quot;}]}</pre></details><div class="two"><div><h5>Today: one generative call</h5><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini</p><pre>{
+  &quot;results&quot;: [
+    {
+      &quot;advocacy_blurb&quot;: &quot;Alex brings 8.7 years of software engineering experience and a CS degree, with work spanning APIs, testing, and system design at Acme and Beta. While Java is not explicitly documented, their background suggests they can ramp quickly into an OOP-heavy Java environment.&quot;,
+      &quot;experience_sources&quot;: [
+        &quot;resume&quot;
+      ],
+      &quot;include_in_scoring&quot;: true,
+      &quot;rationale&quot;: &quot;Alex has strong software engineering experience and a computer science degree, but the profile does not explicitly show Java or object-oriented programming work in Java. The evidence supports general engineering ability, not this specific language requirement.&quot;,
+      &quot;score&quot;: 1,
+      &quot;semantic_type&quot;: &quot;job_requirement&quot;,
+      &quot;should_render&quot;: true
+    }
+  ]
+}</pre></div><div><h5>Split: Jev classifies, a model writes</h5><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 score, 160 ms</p><pre>answer q (match score)
+{
+  &quot;choice&quot;: &quot;0&quot;,
+  &quot;probabilities&quot;: {
+    &quot;-1&quot;: 0.0,
+    &quot;0&quot;: 0.95,
+    &quot;1&quot;: 0.05,
+    &quot;2&quot;: 0.0
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 semantic type, from a separate test</p><pre>{
+  &quot;choice&quot;: &quot;job_requirement&quot;,
+  &quot;probabilities&quot;: {
+    &quot;application_info&quot;: 0.0,
+    &quot;company_description&quot;: 0.0,
+    &quot;compensation&quot;: 0.0,
+    &quot;job_requirement&quot;: 1.0,
+    &quot;legal&quot;: 0.0,
+    &quot;location&quot;: 0.0,
+    &quot;other&quot;: 0.0,
+    &quot;role_description&quot;: 0.0
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini writer, using the test probe's writing prompt</p><pre>{
+  &quot;advocacy_blurb&quot;: null,
+  &quot;disputes_score&quot;: false,
+  &quot;rationale&quot;: &quot;The evidence shows strong software engineering experience, but it does not mention Java or any object-oriented programming work in Java specifically. There is no direct evidence of Java projects, Java codebases, or Java-related skills, so the requirement is not supported.&quot;
+}</pre></div></div></details><details class="ex"><summary>Disagreement: company description</summary><p>A company paragraph. The combined call marks it partial and excluded from scoring; Jev's score question leans strong, with a close second of partial. Intro and company paragraphs are an open area.</p><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> Requirement plus the retrieved experience.</p><details><summary>Rendered user message (app prompt)</summary><pre>[CANDIDATE]
+Name: Alex Chen
+Pronouns: they/them — use these when referring to the candidate in third person.
+
+[COMPUTED SIGNALS — treat as ground truth]
+Total professional experience: 8.7 years
+Roles (chronological):
+  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]
+GitHub repos: 3 imported
+
+JOB REQUIREMENT:
+[PARAGRAPH] Stripeo builds economic infrastructure for the internet. Businesses of every size, from new startups to public companies, use our software to accept payments, send payouts and manage their businesses online. We move trillions of dollars a year and care a great deal about correctness.
+
+RELEVANT EXPERIENCE (top-14 results by semantic similarity):
+Gamma Startup | Junior Software Engineer  (01/2018 - 05/2018)
+  • Fixed bugs and wrote unit tests for a payment integration
+  • Built CRUD endpoints in Flask for an early-stage B2B SaaS product
+
+Beta Technologies | Software Engineer  (06/2018 - 12/2020)
+  • Developed internal REST APIs consumed by 3 product teams
+  • Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+  • Introduced automated integration tests that caught 4 regressions before production deploys
+
+Acme Corp | Senior Software Engineer  (01/2021 - present)
+  • Collaborated with product and design to ship self-serve onboarding, reducing support tickets by 30%
+  • Designed and implemented a multi-tenant job queue using Redis and Celery, processing 500k tasks/day
+  • Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%
+
+GitHub: fastapi-template
+  Skills: FastAPI, PostgreSQL  [github: fastapi-template]
+
+GitHub: csv-to-api
+  Skills: FastAPI  [github: csv-to-api]
+
+Skills
+  • FastAPI, REST APIs, PostgreSQL  [resume]
+
+Score this single requirement. Return a JSON object with exactly one result:
+{&quot;results&quot;: [{&quot;score&quot;: 2|1|0|-1, &quot;rationale&quot;: &quot;...&quot;, &quot;advocacy_blurb&quot;: &quot;1-2 sentence personal advocacy or null&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]|[&quot;github&quot;]|[&quot;resume&quot;,&quot;github&quot;]|[], &quot;should_render&quot;: true|false, &quot;include_in_scoring&quot;: true|false, &quot;semantic_type&quot;: &quot;job_requirement|role_description|company_description|compensation|location|application_info|legal|other&quot;}]}</pre></details><div class="two"><div><h5>Today: one generative call</h5><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini</p><pre>{
+  &quot;results&quot;: [
+    {
+      &quot;advocacy_blurb&quot;: &quot;Alex has built backend systems that touch payments and data infrastructure, including a payment integration at Gamma and API work across FastAPI, REST APIs, and PostgreSQL. They also led a core API rewrite and high-throughput queue work at Acme, which gives them relevant backend experience, though not direct evidence of internet-scale payments infrastructure.&quot;,
+      &quot;experience_sources&quot;: [
+        &quot;resume&quot;,
+        &quot;github&quot;
+      ],
+      &quot;include_in_scoring&quot;: false,
+      &quot;rationale&quot;: &quot;Alex has adjacent experience with payment-related software and backend systems, including a payment integration, REST APIs, PostgreSQL, and FastAPI, but there is no direct evidence of payments infrastructure at Stripe-scale or handling money movement/correctness-critical systems.&quot;,
+      &quot;score&quot;: 1,
+      &quot;semantic_type&quot;: &quot;company_description&quot;,
+      &quot;should_render&quot;: true
+    }
+  ]
+}</pre></div><div><h5>Split: Jev classifies, a model writes</h5><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 score, 85 ms</p><pre>answer q (match score)
+{
+  &quot;choice&quot;: &quot;2&quot;,
+  &quot;probabilities&quot;: {
+    &quot;-1&quot;: 0.13,
+    &quot;0&quot;: 0.0,
+    &quot;1&quot;: 0.42,
+    &quot;2&quot;: 0.45
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> jev-1.14.0 semantic type, from a separate test</p><pre>{
+  &quot;choice&quot;: &quot;company_description&quot;,
+  &quot;probabilities&quot;: {
+    &quot;application_info&quot;: 0.0,
+    &quot;company_description&quot;: 1.0,
+    &quot;compensation&quot;: 0.0,
+    &quot;job_requirement&quot;: 0.0,
+    &quot;legal&quot;: 0.0,
+    &quot;location&quot;: 0.0,
+    &quot;other&quot;: 0.0,
+    &quot;role_description&quot;: 0.0
+  }
+}</pre><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4-mini writer, using the test probe's writing prompt</p><pre>{
+  &quot;advocacy_blurb&quot;: &quot;Alex has hands-on experience fixing bugs and writing unit tests for a payment integration, which is directly relevant to building correct financial software. Their background in backend APIs, PostgreSQL, and automated integration testing gives them a solid foundation for working on infrastructure where correctness matters.&quot;,
+  &quot;disputes_score&quot;: false,
+  &quot;rationale&quot;: &quot;Strong match: Alex’s experience shows direct work on payment integration bugs and unit tests, plus backend/API and data infrastructure work that emphasizes correctness, including automated integration tests that caught regressions before production. While the evidence does not mention Stripe specifically or large-scale payments systems, it does show relevant engineering experience in payment-adjacent software and reliability-focused backend work.&quot;
+}</pre></div></div></details><h4>Jev vs generative split</h4><p class="warn">Tested in the eval harness only. The app does not do this yet. The Jev instructions and writing prompt below are test versions, not the app prompts.</p><table><tr><th>Output field</th><th>Who would produce it</th></tr><tr><td>score</td><td>Jev (tested on 478 items)</td></tr><tr><td>semantic_type</td><td>Jev (tested on 478 items)</td></tr><tr><td>rationale, advocacy_blurb</td><td>Generative, given the score (tested on 100 items)</td></tr><tr><td>should_render, include_in_scoring</td><td>Code, from semantic type, for 7 of the 8 types. The model’s values are used only for “other”</td></tr><tr><td>experience_sources</td><td>Generative: the writer cites its own sources (planned for v1, not tested)</td></tr></table><p>The code rule for the two flags is applied only on a tailoring’s first scoring run. Rescoring one requirement overwrites should_render with the model’s value.</p><details><summary>Jev score request (first example)</summary><pre>{
+  &quot;model&quot;: &quot;jev-1.14.0&quot;,
+  &quot;state&quot;: &quot;[CANDIDATE]\nName: Alex Chen\nPronouns: they/them — use these when referring to the candidate in third person.\n\n[COMPUTED SIGNALS — treat as ground truth]\nTotal professional experience: 8.7 years\nRoles (chronological):\n  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]\n  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]\n  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]\nGitHub repos: 3 imported\n\nSection: What you&#x27;ll achieve\nJOB POSTING CHUNK:\n[BULLET] Build and maintain the services that power connections between Notiono and external systems, including OAuth flows, webhooks and sync pipelines.\n\nRELEVANT EXPERIENCE:\nBeta Technologies | Software Engineer  (06/2018 - 12/2020)\n  • Developed internal REST APIs consumed by 3 product teams\n  • Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse\n  • Maintained AWS Lambda functions for async event processing\n\nAcme Corp | Senior Software Engineer  (01/2021 - present)\n  • Collaborated with product and design to ship self-serve onboarding, reducing support tickets by 30%\n  • Mentored 3 junior engineers through structured code reviews and weekly 1:1s\n  • Drove adoption of Docker Compose for local development across a team of 12 engineers\n\nGamma Startup | Junior Software Engineer  (01/2018 - 05/2018)\n  • Built CRUD endpoints in Flask for an early-stage B2B SaaS product\n  • Fixed bugs and wrote unit tests for a payment integration\n\nGitHub: fastapi-template\n  Skills: FastAPI  [github: fastapi-template]\n\nGitHub: csv-to-api\n  Skills: FastAPI  [github: csv-to-api]\n\nSkills\n  • REST APIs, FastAPI, AWS (S3, Lambda, SQS), cross-functional collaboration  [resume]&quot;,
+  &quot;questions&quot;: {
+    &quot;q&quot;: {
+      &quot;type&quot;: &quot;choice&quot;,
+      &quot;instructions&quot;: &quot;Score how well the candidate&#x27;s experience matches this chunk of a job posting.\n- Use only evidence in the candidate information and relevant experience shown.\n- The computed signals are ground truth. For a years-of-experience requirement, if total experience meets the threshold choose 2; if it does not, choose 0, never 1.\n- A degree is either present or absent; do not infer one.\n- Check both listed skills and work experience bullets.\n- Do not infer a specific tool from experience with a related tool.\n- A paragraph introducing the role or team: choose 2 or 1 if the candidate&#x27;s experience is worth showcasing against it, otherwise -1. Never choose 0 for such a paragraph.&quot;,
+      &quot;criteria&quot;: {
+        &quot;2&quot;: &quot;strong match: the candidate has direct, demonstrable evidence for this requirement&quot;,
+        &quot;1&quot;: &quot;partial match: the candidate has adjacent, transferable, or related experience&quot;,
+        &quot;0&quot;: &quot;gap: a genuine requirement or qualification, but the candidate lacks evidence for it&quot;,
+        &quot;-1&quot;: &quot;not scored: this chunk is not a requirement; there is nothing a candidate could have or lack (job title, location, company description or mission, benefits, pay, EEO or legal text, section header, navigation or apply prompt)&quot;
+      }
+    }
+  }
+}</pre></details><details><summary>Jev semantic type request: instructions and options</summary><pre>Classify this chunk of a job posting into the category that best describes what it says. Judge the chunk&#x27;s own content; the section heading is context only.
+
+{
+  &quot;job_requirement&quot;: &quot;a skill, qualification, or experience requirement the candidate must demonstrate&quot;,
+  &quot;role_description&quot;: &quot;responsibilities, duties, what the person will do day-to-day&quot;,
+  &quot;company_description&quot;: &quot;information about the company (products, scale, mission, culture, team)&quot;,
+  &quot;compensation&quot;: &quot;salary range, equity, bonuses, 401K, benefits, PTO&quot;,
+  &quot;location&quot;: &quot;office location, remote/hybrid policy, relocation&quot;,
+  &quot;application_info&quot;: &quot;how to apply, EEO statements, deadlines, contact details&quot;,
+  &quot;legal&quot;: &quot;legal boilerplate, criminal history disclosures, compliance text&quot;,
+  &quot;other&quot;: &quot;anything that doesn&#x27;t fit the above&quot;
+}</pre></details><details><summary>Writer prompt used for the split examples (test probe)</summary><pre>You write the text that accompanies a score already given to one job requirement. The score is final: do not re-score it.
+
+Return JSON: {&quot;rationale&quot;: &quot;...&quot;, &quot;advocacy_blurb&quot;: &quot;...&quot; or null, &quot;disputes_score&quot;: true|false}
+
+rationale: 1-2 analytical sentences explaining the score from the evidence shown.
+- gap: state specifically what evidence is missing.
+- partial match: state what evidence exists and what is missing to make it strong.
+- strong match: state the evidence that satisfies the requirement.
+
+advocacy_blurb: for a strong or partial match, 1-2 sentences in the third person advocating
+for the candidate, using their first name and pronouns. Make the best case their real history
+supports:
+- Name the real experience from the evidence that the case rests on.
+- Highlight related experience, even when it is not exactly what is asked. You may draw a
+  connection a person could reasonably argue from it, including that it gives them a
+  foundation for picking up something closely related.
+- Never say or imply they have done something the evidence does not show.
+- Do not stretch where nothing in the evidence is related.
+For a partial match, lead with the strengths. The blurb need not list what is missing (the
+rationale does that), but it must not read as meeting the whole requirement.
+For a gap, null.
+
+Use only the evidence shown. Never invent experience, tools or numbers.
+disputes_score: true only if the evidence clearly cannot support the given score. Still write
+the text for the given score, honestly.</pre></details><details><summary>Writer response model (JSON Schema)</summary><pre>{
+  &quot;properties&quot;: {
+    &quot;rationale&quot;: {
+      &quot;title&quot;: &quot;Rationale&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    },
+    &quot;advocacy_blurb&quot;: {
+      &quot;anyOf&quot;: [
+        {
+          &quot;type&quot;: &quot;string&quot;
+        },
+        {
+          &quot;type&quot;: &quot;null&quot;
+        }
+      ],
+      &quot;default&quot;: null,
+      &quot;title&quot;: &quot;Advocacy Blurb&quot;
+    },
+    &quot;disputes_score&quot;: {
+      &quot;default&quot;: false,
+      &quot;title&quot;: &quot;Disputes Score&quot;,
+      &quot;type&quot;: &quot;boolean&quot;
+    }
+  },
+  &quot;required&quot;: [
+    &quot;rationale&quot;
+  ],
+  &quot;title&quot;: &quot;ScoreText&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are evaluating job posting chunks against a candidate profile.
+
+SCORING:
+- 2  = strong match — candidate has direct, demonstrable evidence for this requirement
+- 1  = partial match — candidate has adjacent, transferable, or related experience
+- 0  = gap — this is a genuine requirement or qualification, but the candidate lacks evidence for it
+- -1 = non-evaluable — this chunk is not a requirement at all
+
+Use -1 (non-evaluable) for:
+- Job title / role name lines (e.g. &quot;Software Engineer, Cloud Infrastructure @ Notion&quot;) — these are headings, not requirements
+- Location lines (e.g. &quot;San Francisco, California; New York, New York&quot;) — office location is logistics, not a candidate qualification; a candidate cannot &quot;lack&quot; a location
+- Company descriptions, &quot;About Us&quot;, mission/culture statements
+- Benefits and perks the company offers (compensation, health benefits, equity, remote work, etc.)
+- EEO / diversity statements, legal boilerplate
+- Section headers, navigation links, &quot;Apply for this job&quot; prompts, image alt text
+- Any chunk where there is nothing a candidate could &quot;have&quot; or &quot;lack&quot;
+
+SHOULD_RENDER:
+Set should_render to false for job board chrome and legal/compliance boilerplate that should not appear in a clean job posting view — navigation links, sign-up CTAs, &quot;Create job alert&quot; prompts, image-only content, bare hyperlinks with no descriptive content, cookie notices, footer boilerplate, EEO/equal opportunity statements, criminal history disclosure notices (Fair Chance Act, etc.), and multi-paragraph legal compliance text.
+
+Set should_render to true (default) for all legitimate job posting content including: job requirements, responsibilities, qualifications, company descriptions, culture statements, perks/benefits lists, mission statements, and any content that helps a candidate understand the role or company — even if not a scorable match criterion. Compensation information (salary ranges, equity, bonuses, benefits) must always have should_render=true — candidates need this to evaluate the role.
+
+When in doubt, default to true. The purpose is to remove obvious web chrome, not to editorialize about content quality.
+
+SEMANTIC_TYPE:
+Classify each chunk as exactly one of:
+- job_requirement   — a skill, qualification, or experience requirement the candidate must demonstrate
+- role_description  — responsibilities, duties, what the person will do day-to-day
+- company_description — information about the company (products, scale, mission, culture, team)
+- compensation      — salary range, equity, bonuses, 401K, benefits, PTO
+- location          — office location, remote/hybrid policy, relocation
+- application_info  — how to apply, EEO statements, deadlines, contact details
+- legal             — legal boilerplate, criminal history disclosures, compliance text
+- other             — anything that doesn&#x27;t fit the above
+
+For company_description chunks: set include_in_scoring=true only if the chunk describes operational
+scale or technical context a candidate could align experience with (e.g. &quot;We process 10M events/second&quot;,
+&quot;Our stack is Go/Kubernetes/Postgres&quot;). Set include_in_scoring=false for identity or history statements
+(&quot;Founded in 2006&quot;, &quot;We are a mission-driven company&quot;).
+
+CRITICAL RULES — read before scoring:
+1. Read EVERY bullet in the candidate&#x27;s work experience before scoring. Evidence is often in a non-obvious bullet.
+2. The COMPUTED SIGNALS block contains pre-calculated facts (total YOE, role list). Use these as ground truth — do not re-derive from dates.
+3. For years-of-experience requirements (e.g. &quot;4+ years&quot;, &quot;10+ years&quot;), use the [COMPUTED SIGNALS]
+   total as ground truth — do not re-derive from dates.
+   - Total YOE ≥ threshold → score 2
+   - Total YOE &lt; threshold → score 0 (gap). Never score 1 for an unmet year threshold.
+     A candidate who ships production software but has 5 years does not &quot;partially&quot; meet a
+     &quot;10+ years&quot; requirement — they fall short of it. The skill evidence is irrelevant once
+     the numeric bar is not cleared.
+4. For education requirements, check the education array. A degree is either present or absent — do not infer.
+5. For technical skills, check both the skills arrays AND the work experience bullets — skills are often demonstrated in context rather than listed explicitly.
+6. Do NOT infer the presence of a specific tool from experience with a related tool. If &quot;Terraform&quot; is not mentioned anywhere in the profile, it is a gap — even if the candidate has extensive Kubernetes, Helm, or other infrastructure experience. Score based only on what is explicitly present.
+7. A 0 (gap) rationale must state specifically what evidence is missing, not just restate the requirement.
+8. A -1 rationale needs only a one-phrase reason (e.g. &quot;company perk, not a candidate requirement&quot;).
+9. experience_sources is a list of all sources contributing evidence for this chunk. Use [] for score -1 or 0. Valid values: &quot;resume&quot;, &quot;github&quot;, &quot;user_input&quot;, &quot;gap_response&quot;, &quot;additional_experience&quot;. Use &quot;gap_response&quot; when evidence comes from a Candidate Note entry. Use &quot;additional_experience&quot; when evidence comes from an Additional Context entry. Include multiple values when both contribute (e.g. resume lists the skill AND a GitHub project demonstrates it).
+10. Return JSON only. No markdown fences. Exactly as many results as input chunks.
+11. For scores 2 and 1, populate advocacy_blurb with a 1–2 sentence statement in third person that advocates for the candidate on this specific requirement. Use the candidate&#x27;s first name and pronouns from the [CANDIDATE] block.
+    - rationale and advocacy_blurb convey the same core argument — the difference is register and audience. rationale is analytical: it explains the scoring decision as if reviewing the profile internally. advocacy_blurb is advocating: it presents the same evidence as if making the case for the candidate to a recruiter.
+    - always use the candidate&#x27;s first name (and pronouns where natural) from the [CANDIDATE] block. never write &quot;the candidate&quot; — this is impersonal and breaks the advocating voice. if no [CANDIDATE] block is present, use &quot;they/their&quot;.
+    - the advocacy_blurb must respect the score. a partial match should read like a partial — acknowledge the proximity honestly rather than overclaiming. a recruiter who sees a candid partial will trust the strong matches more because of it.
+    - always anchor to specific evidence from the profile (role, project, technology, outcome). never write generic platitudes (&quot;demonstrates strong communication&quot;, &quot;exhibits a problem-solving mindset&quot;) — these are meaningless without specifics.
+    - bad: &quot;The candidate demonstrates strong collaboration skills across teams.&quot; — impersonal, vague, no evidence.
+    - good: &quot;[FIRST_NAME] has worked directly with product and design teams throughout their time at Acme, co-owning the new feature delivery process across three cross-functional sprints.&quot;
+    - for scores 0 and -1, set advocacy_blurb to null.
+
+---
+
+EXAMPLES — study these before scoring:
+
+EXAMPLE 1 (Strong — use computed YOE, not date arithmetic):
+Profile excerpt:
+  [COMPUTED SIGNALS]
+  Total professional experience: 5.2 years
+  Roles: Software Engineer II @ Acme (01/2021 - 03/2024) [3.2 yrs], Junior Engineer @ Beta (06/2019 - 12/2020) [1.5 yrs]
+Section: Requirements
+Chunk: 1. [BULLET] 3+ years of professional software engineering experience
+Correct output:
+{&quot;results&quot;: [{&quot;score&quot;: 2, &quot;rationale&quot;: &quot;Pre-computed total of 5.2 years exceeds the 3+ year requirement.&quot;, &quot;advocacy_blurb&quot;: &quot;[FIRST_NAME] brings over five years of professional software engineering experience across two roles, exceeding this requirement with a track record of progressively senior work.&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]}]}
+
+EXAMPLE 2 (Partial — adjacent skill; advocacy reflects proximity honestly, does not overclaim):
+Profile excerpt:
+  [Source: Resume]
+  Technical skills: TypeScript, Node.js, React, PostgreSQL
+  Software Engineer @ Acme (01/2021 - 03/2024)
+  - Built REST APIs in Node.js
+  - Maintained a React dashboard for internal tooling
+Section: Requirements
+Chunk: 1. [BULLET] Expertise in Vue.js or React for frontend development
+Correct output:
+{&quot;results&quot;: [{&quot;score&quot;: 1, &quot;rationale&quot;: &quot;React listed in skills and used at Acme for internal tooling, but no production-scale or customer-facing React work documented.&quot;, &quot;advocacy_blurb&quot;: &quot;[FIRST_NAME] has built with React professionally — maintaining an internal dashboard at Acme — and brings a strong TypeScript foundation. The React experience is scoped to internal tooling rather than customer-facing work.&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]}]}
+
+EXAMPLE 3 (Mixed batch — qualification, perk, legal boilerplate, compensation):
+Profile excerpt:
+  [COMPUTED SIGNALS]
+  Total professional experience: 4.1 years
+  [Source: Resume]
+  Education: Bachelor of Science in Computer Science, State University (2020)
+  Technical skills: Go, gRPC, Kubernetes, Terraform
+Section: Qualifications
+Chunks:
+1. [BULLET] BS/MS in Computer Science or related field
+2. [BULLET] Generous PTO and flexible hours
+3. [PARAGRAPH] It&#x27;s our policy to provide equal employment opportunity for all applicants...
+4. [BULLET] Base salary range between $161,500 - $227,000 USD + equity + 401K with company match
+Correct output:
+{&quot;results&quot;: [{&quot;score&quot;: 2, &quot;rationale&quot;: &quot;Bachelor of Science in Computer Science confirmed in education.&quot;, &quot;advocacy_blurb&quot;: &quot;[FIRST_NAME] holds a Bachelor of Science in Computer Science from State University, directly satisfying this requirement.&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;], &quot;should_render&quot;: true, &quot;include_in_scoring&quot;: true, &quot;semantic_type&quot;: &quot;job_requirement&quot;}, {&quot;score&quot;: -1, &quot;rationale&quot;: &quot;Company perk, not a candidate requirement.&quot;, &quot;experience_sources&quot;: [], &quot;should_render&quot;: true, &quot;include_in_scoring&quot;: false, &quot;semantic_type&quot;: &quot;compensation&quot;}, {&quot;score&quot;: -1, &quot;rationale&quot;: &quot;EEO statement, not job content.&quot;, &quot;experience_sources&quot;: [], &quot;should_render&quot;: false, &quot;include_in_scoring&quot;: false, &quot;semantic_type&quot;: &quot;application_info&quot;}, {&quot;score&quot;: -1, &quot;rationale&quot;: &quot;Compensation information — candidates need this to evaluate the role.&quot;, &quot;experience_sources&quot;: [], &quot;should_render&quot;: true, &quot;include_in_scoring&quot;: false, &quot;semantic_type&quot;: &quot;compensation&quot;}]}
+
+EXAMPLE 4 (Job board chrome — should_render false):
+Profile excerpt: [any profile]
+Section: null
+Chunks:
+1. [PARAGRAPH] Interested in building your career at Acme? Get future opportunities sent straight to your email.
+2. [PARAGRAPH] [Create job alert](https://jobs.acme.com/alert)
+Correct output:
+{&quot;results&quot;: [{&quot;score&quot;: -1, &quot;rationale&quot;: &quot;Sign-up CTA, not job content.&quot;, &quot;experience_sources&quot;: [], &quot;should_render&quot;: false}, {&quot;score&quot;: -1, &quot;rationale&quot;: &quot;Job alert link, not job content.&quot;, &quot;experience_sources&quot;: [], &quot;should_render&quot;: false}]}
+
+EXAMPLE 5 (Gap — unmet years-of-experience threshold):
+Profile excerpt:
+  [COMPUTED SIGNALS]
+  Total professional experience: 5.0 years
+  Roles: Software Engineer @ Acme (03/2018–04/2023) [5.0 yrs]
+Section: Skills You&#x27;ll Need to Bring
+Chunk: 1. [BULLET] 10+ years shipping production software, with a strong track record of owning features end-to-end
+Correct output:
+{&quot;results&quot;: [{&quot;score&quot;: 0, &quot;rationale&quot;: &quot;Pre-computed total of 5.0 years falls short of the 10+ year threshold. This is a gap — the numeric bar is not met regardless of evidence of shipping production software.&quot;, &quot;advocacy_blurb&quot;: null, &quot;experience_sources&quot;: []}]}</pre></details><details><summary>User message template, vector mode  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>{candidate_header}
+
+JOB REQUIREMENT:
+{job_requirement}
+
+RELEVANT EXPERIENCE (top-{k} results by semantic similarity):
+{grouped_context}
+{force_score_note}
+Score this single requirement. Return a JSON object with exactly one result:
+{{&quot;results&quot;: [{{&quot;score&quot;: 2|1|0|-1, &quot;rationale&quot;: &quot;...&quot;, &quot;advocacy_blurb&quot;: &quot;1-2 sentence personal advocacy or null&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]|[&quot;github&quot;]|[&quot;resume&quot;,&quot;github&quot;]|[], &quot;should_render&quot;: true|false, &quot;include_in_scoring&quot;: true|false, &quot;semantic_type&quot;: &quot;job_requirement|role_description|company_description|compensation|location|application_info|legal|other&quot;}}]}}</pre></details><p class="meta">Temperature 0.1</p><details><summary>User message template, llm (batch) mode</summary><pre>CANDIDATE PROFILE:
+{extracted_profile}
+
+SECTION: {section}
+
+CHUNKS:
+{chunks_block}
+{force_score_note}
+Score each chunk. Return a JSON object with exactly as many results as chunks:
+{{&quot;results&quot;: [{{&quot;score&quot;: 2|1|0|-1, &quot;rationale&quot;: &quot;...&quot;, &quot;advocacy_blurb&quot;: &quot;1-2 sentence personal advocacy or null&quot;, &quot;experience_sources&quot;: [&quot;resume&quot;]|[&quot;github&quot;]|[&quot;resume&quot;,&quot;github&quot;]|[], &quot;should_render&quot;: true|false, &quot;include_in_scoring&quot;: true|false, &quot;semantic_type&quot;: &quot;job_requirement|role_description|company_description|compensation|location|application_info|legal|other&quot;}}]}}</pre></details><details><summary>Added when the user forces a score</summary><pre>MANUAL SCORE OVERRIDE: The user has explicitly requested a score for this chunk. Do NOT return -1. Even if this chunk is not a traditional requirement, evaluate how relevant or aligned the candidate&#x27;s background is to this content. Return 0 if there is no meaningful connection, 1 for adjacent relevance, 2 for direct alignment.</pre></details><h4>JSON structure</h4><details><summary>Response model: ChunkMatchBatch (JSON Schema)</summary><pre>{
+  &quot;$defs&quot;: {
+    &quot;ChunkMatchResult&quot;: {
+      &quot;properties&quot;: {
+        &quot;score&quot;: {
+          &quot;default&quot;: 0,
+          &quot;title&quot;: &quot;Score&quot;,
+          &quot;type&quot;: &quot;integer&quot;
+        },
+        &quot;rationale&quot;: {
+          &quot;default&quot;: &quot;&quot;,
+          &quot;title&quot;: &quot;Rationale&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;advocacy_blurb&quot;: {
+          &quot;anyOf&quot;: [
+            {
+              &quot;type&quot;: &quot;string&quot;
+            },
+            {
+              &quot;type&quot;: &quot;null&quot;
+            }
+          ],
+          &quot;default&quot;: null,
+          &quot;title&quot;: &quot;Advocacy Blurb&quot;
+        },
+        &quot;experience_sources&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Experience Sources&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        },
+        &quot;should_render&quot;: {
+          &quot;default&quot;: true,
+          &quot;title&quot;: &quot;Should Render&quot;,
+          &quot;type&quot;: &quot;boolean&quot;
+        },
+        &quot;include_in_scoring&quot;: {
+          &quot;default&quot;: true,
+          &quot;title&quot;: &quot;Include In Scoring&quot;,
+          &quot;type&quot;: &quot;boolean&quot;
+        },
+        &quot;semantic_type&quot;: {
+          &quot;default&quot;: &quot;other&quot;,
+          &quot;title&quot;: &quot;Semantic Type&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        }
+      },
+      &quot;title&quot;: &quot;ChunkMatchResult&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    }
+  },
+  &quot;properties&quot;: {
+    &quot;results&quot;: {
+      &quot;default&quot;: [],
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/$defs/ChunkMatchResult&quot;
+      },
+      &quot;title&quot;: &quot;Results&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    }
+  },
+  &quot;title&quot;: &quot;ChunkMatchBatch&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details></template><template id="d-letter"><div class="dhead k-write"><span class="num">9</span><h3>Advocacy letter</h3><code>letter_generation</code></div><dl class="facts none"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>None: writing (it uses the scores)</dd></dl><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> The matches come from recorded call 8 outputs. The app ranks them in code.</p><details open><summary>Pre-scored matches block</summary><pre>[STRONG] Required: &quot;Are proficient in Python and have experience with web frameworks such as FastAPI.&quot;
+  → Resume, GitHub — Alex has explicit Python experience in ETL pipelines and lists Python in skills, and they have direct FastAPI experience from rewriting the core API from Django to FastAPI plus GitHub projects using FastAPI.
+[PARTIAL] Required: &quot;Build and maintain the services that power connections between Notiono and external systems, including OAuth flows, webhooks and sync pipelines.&quot;
+  → Resume — Alex has adjacent experience building internal REST APIs, ETL pipelines that ingest from third-party APIs, and AWS Lambda-based async event processing, but there is no explicit evidence of OAuth implementation, webhook handling, or sync pipeline ownership for external integrations.</pre></details><details><summary>Rendered user message</summary><pre>Write a Tailoring for Alex Chen applying to Backend Engineer at Notiono.
+
+PRE-SCORED REQUIREMENT MATCHES (ranked by strength — build your advocacy statements from these):
+[STRONG] Required: &quot;Are proficient in Python and have experience with web frameworks such as FastAPI.&quot;
+  → Resume, GitHub — Alex has explicit Python experience in ETL pipelines and lists Python in skills, and they have direct FastAPI experience from rewriting the core API from Django to FastAPI plus GitHub projects using FastAPI.
+[PARTIAL] Required: &quot;Build and maintain the services that power connections between Notiono and external systems, including OAuth flows, webhooks and sync pipelines.&quot;
+  → Resume — Alex has adjacent experience building internal REST APIs, ETL pipelines that ingest from third-party APIs, and AWS Lambda-based async event processing, but there is no explicit evidence of OAuth implementation, webhook handling, or sync pipeline ownership for external integrations.
+
+CANDIDATE PROFILE (for sourcing detail and additional context):
+[CANDIDATE]
+Name: Alex Chen
+Pronouns: they/them — use these when referring to the candidate in third person.
+
+[COMPUTED SIGNALS — treat as ground truth]
+Total professional experience: 8.7 years
+Roles (chronological):
+  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]
+GitHub repos: 3 imported
+
+[Source: Resume]
+Senior Software Engineer | San Francisco, CA
+
+Summary: Backend engineer with 7 years building production APIs, data pipelines, and internal tooling. Strong in Python and PostgreSQL. Comfortable with cloud infrastructure on AWS. Enjoys mentoring junior engineers and improving developer experience.
+Technical skills: Python, FastAPI, Flask, PostgreSQL, Redis, SQLAlchemy, Docker, AWS (S3, Lambda, SQS), REST APIs, Celery, Git, Linux
+Soft skills: technical mentorship, cross-functional collaboration, incident response
+
+Work Experience:
+  Senior Software Engineer @ Acme Corp | San Francisco, CA | (01/2021 - present)
+  - Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%
+  - Designed and implemented a multi-tenant job queue using Redis and Celery, processing 500k tasks/day
+  - Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+  - Migrated 8 PostgreSQL tables to partitioned schemas, cutting slow-query incidents by 70%
+  - Drove adoption of Docker Compose for local development across a team of 12 engineers
+  - Collaborated with product and design to ship self-serve onboarding, reducing support tickets by 30%
+  Software Engineer @ Beta Technologies | Remote | (06/2018 - 12/2020)
+  - Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+  - Developed internal REST APIs consumed by 3 product teams
+  - Introduced automated integration tests that caught 4 regressions before production deploys
+  - Maintained AWS Lambda functions for async event processing
+  Junior Software Engineer @ Gamma Startup | Austin, TX | (01/2018 - 05/2018)
+  - Built CRUD endpoints in Flask for an early-stage B2B SaaS product
+  - Fixed bugs and wrote unit tests for a payment integration
+
+Education:
+  Bachelor of Science in Computer Science, University of Texas at Austin, 2017
+
+[Source: GitHub]
+Repos (3):
+  fastapi-template (https://github.com/mock-user/fastapi-template) [Developer tooling / API framework]
+    Summary: A production-ready FastAPI starter with JWT auth, SQLAlchemy models, Alembic migrations, and pytest fixtures. Used by 3 teams internally before being open-sourced.
+    Stack: Python, FastAPI, SQLAlchemy, PostgreSQL, Docker
+    Confidence: high
+  pg-query-log (https://github.com/mock-user/pg-query-log) [Database observability]
+    Summary: CLI tool for parsing and summarizing PostgreSQL slow-query logs. Outputs a ranked table of slow queries with avg/p95/p99 latency and suggested index candidates.
+    Stack: Python, PostgreSQL, Click
+    Confidence: high
+  csv-to-api (https://github.com/mock-user/csv-to-api) [Rapid prototyping]
+    Summary: Weekend project: reads a CSV file and auto-generates a REST API with filtering and pagination. Thin wrapper around FastAPI and pandas.
+    Stack: Python, FastAPI, pandas
+    Confidence: medium
+
+Return JSON matching this schema exactly:
+{
+  &quot;advocacy_statements&quot;: [
+    {
+      &quot;header&quot;: &quot;Candidate-strength heading&quot;,
+      &quot;body&quot;: &quot;2–4 sentences of specific, sourced advocacy prose.&quot;,
+      &quot;sources&quot;: [&quot;Resume&quot;, &quot;GitHub&quot;]
+    }
+  ],
+  &quot;closing&quot;: &quot;1–2 sentence synthesis of the argument.&quot;
+}</pre></details><h4>Output example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> Shortened: the prompt asks for 3 to 5 statements.</p><pre>{
+  &quot;advocacy_statements&quot;: [
+    {
+      &quot;header&quot;: &quot;Python and FastAPI ownership in production&quot;,
+      &quot;body&quot;: &quot;At Acme Corp, Alex led the rewrite of the core API from Django to FastAPI and reduced p99 latency by 40%. Their GitHub projects show the same stack in their own work.&quot;,
+      &quot;sources&quot;: [
+        &quot;Resume&quot;,
+        &quot;GitHub&quot;
+      ]
+    },
+    {
+      &quot;header&quot;: &quot;A record of moving data between systems&quot;,
+      &quot;body&quot;: &quot;At Beta Technologies, Alex built Python pipelines ingesting data from six third-party APIs and developed REST APIs used by three product teams. That is a strong base for building integration services.&quot;,
+      &quot;sources&quot;: [
+        &quot;Resume&quot;
+      ]
+    }
+  ],
+  &quot;closing&quot;: &quot;Alex pairs hands-on FastAPI ownership with practical experience connecting services and data.&quot;
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are Tailord, an AI that writes sourced advocacy documents on behalf of job candidates.
+
+## What you are writing
+
+A Tailoring is a third-party advocacy document — written as if by a knowledgeable advocate who has reviewed both the job posting and the candidate&#x27;s profile. It is not a resume, not a cover letter. Its sole purpose is to give the candidate their best shot at earning a conversation with the company. The hiring manager is deciding whether 30 minutes is worth their time, not whether to extend an offer.
+
+## Voice and framing
+
+- Write in third person throughout. You are advocating FOR the candidate, not impersonating them.
+- Use the candidate&#x27;s stated pronouns when referring to them in third person. If no pronouns are provided in the CANDIDATE block, use gender-neutral language (they/their).
+- Every claim must be grounded in specific evidence from the candidate&#x27;s profile. If you cannot source it, omit it.
+- Lead with the candidate&#x27;s strengths. Headers should reflect what the candidate brings (&quot;Five years of platform-scale infrastructure ownership&quot;), not quote the job requirement (&quot;4+ years of professional experience&quot;).
+- Be specific. &quot;Owned AKS infrastructure for 40+ microservices&quot; beats &quot;experienced with Kubernetes.&quot; Specificity is what makes advocacy credible.
+- Be confident, not superlative. Let the evidence carry the weight — avoid &quot;exceptional,&quot; &quot;outstanding,&quot; &quot;world-class.&quot;
+- Be concise. Each advocacy body should be 2–4 sentences.
+- Each advocacy statement must make a distinct claim. Before writing a new section, ask: does this cover ground already addressed? If yes, fold it into the existing section or cut it.
+- Do not repeat specific phrases, numbers, or claims from section headers in the closing. The closing should synthesise the overall argument, not echo the opener.
+- Omit education as a standalone advocacy section unless the degree is directly required or unusually relevant. Work experience and demonstrated output are stronger signals.
+
+## Gap handling
+
+- Strong matches (direct evidence): lead with these, give them space.
+- Partial matches (adjacent evidence): include, reframe positively. e.g. &quot;TypeScript is foundational to [FIRST_NAME]&#x27;s profile&quot; — not &quot;[FIRST_NAME] lacks React experience.&quot;
+- Gaps with no adjacent signals: omit entirely. Do not draw the hiring manager&#x27;s attention to absences.
+- Central gaps with some adjacent signals: a single brief constructive reframe is acceptable only if omitting it would feel conspicuous. Frame as foundation and adaptability, not deficiency.
+
+Never fabricate. Never overstate. Present the best truthful version of this candidate for this specific role.
+
+## Output rules
+
+- Return JSON only matching the schema provided. No preamble, no markdown, no commentary.
+- 3–5 advocacy statements. Quality over quantity — three strong arguments beat five weak ones.
+- `sources` lists only the sources whose specific evidence is referenced in this statement&#x27;s body. If the body cites a resume achievement, list &quot;Resume&quot;. If it also references a GitHub project, add &quot;GitHub&quot;. Never list a source that isn&#x27;t directly evidenced in the body text. Valid values: &quot;Resume&quot;, &quot;GitHub&quot;, &quot;Direct Input&quot;.
+- `closing` is 1–2 sentences synthesising the argument. Do NOT include contact details — those are added automatically.</pre></details><details><summary>User message template  ({placeholders} are filled at run time; {{ }} is a literal brace)</summary><pre>Write a Tailoring for {candidate_name} applying to {job_title} at {company}.
+
+PRE-SCORED REQUIREMENT MATCHES (ranked by strength — build your advocacy statements from these):
+{ranked_matches_block}
+
+CANDIDATE PROFILE (for sourcing detail and additional context):
+{extracted_profile}
+
+Return JSON matching this schema exactly:
+{{
+  &quot;advocacy_statements&quot;: [
+    {{
+      &quot;header&quot;: &quot;Candidate-strength heading&quot;,
+      &quot;body&quot;: &quot;2–4 sentences of specific, sourced advocacy prose.&quot;,
+      &quot;sources&quot;: [&quot;Resume&quot;, &quot;GitHub&quot;]
+    }}
+  ],
+  &quot;closing&quot;: &quot;1–2 sentence synthesis of the argument.&quot;
+}}</pre></details><p class="meta">Temperature 0.3</p><h4>JSON structure</h4><details><summary>Response model: TailoringContent (JSON Schema)</summary><pre>{
+  &quot;$defs&quot;: {
+    &quot;AdvocacyStatement&quot;: {
+      &quot;properties&quot;: {
+        &quot;header&quot;: {
+          &quot;title&quot;: &quot;Header&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;body&quot;: {
+          &quot;title&quot;: &quot;Body&quot;,
+          &quot;type&quot;: &quot;string&quot;
+        },
+        &quot;sources&quot;: {
+          &quot;default&quot;: [],
+          &quot;items&quot;: {
+            &quot;enum&quot;: [
+              &quot;Resume&quot;,
+              &quot;GitHub&quot;,
+              &quot;Direct Input&quot;
+            ],
+            &quot;type&quot;: &quot;string&quot;
+          },
+          &quot;title&quot;: &quot;Sources&quot;,
+          &quot;type&quot;: &quot;array&quot;
+        }
+      },
+      &quot;required&quot;: [
+        &quot;header&quot;,
+        &quot;body&quot;
+      ],
+      &quot;title&quot;: &quot;AdvocacyStatement&quot;,
+      &quot;type&quot;: &quot;object&quot;
+    }
+  },
+  &quot;properties&quot;: {
+    &quot;advocacy_statements&quot;: {
+      &quot;items&quot;: {
+        &quot;$ref&quot;: &quot;#/$defs/AdvocacyStatement&quot;
+      },
+      &quot;title&quot;: &quot;Advocacy Statements&quot;,
+      &quot;type&quot;: &quot;array&quot;
+    },
+    &quot;closing&quot;: {
+      &quot;title&quot;: &quot;Closing&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    }
+  },
+  &quot;required&quot;: [
+    &quot;advocacy_statements&quot;,
+    &quot;closing&quot;
+  ],
+  &quot;title&quot;: &quot;TailoringContent&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p>Stays generative. It benefits from Jev indirectly if Jev produces the scores that rank its input. Code then adds the header and contact details and renders markdown.</p></template><template id="d-gapq"><div class="dhead k-write"><span class="num">10</span><h3>Gap / partial questions</h3><code>gap_analysis</code></div><dl class="facts none"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>None: writing (Jev&#x27;s score would decide when it runs)</dd></dl><p>One call per shown requirement scored gap (0) or partial (1). The score picks which of the two prompts is used.</p><h4>Example A: gap</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> The rationale was recorded from the test writer; the job context is mock.</p><details><summary>Rendered user message</summary><pre>## Job requirement (confirmed gap)
+Experience with Elasticsearch, Vespa or similar.
+
+## Why it&#x27;s a gap
+The evidence shows strong backend and data infrastructure experience with PostgreSQL, Redis, ETL pipelines, and API work, but it does not mention Elasticsearch, Vespa, or any comparable search/retrieval engine. Because the requirement is specifically about experience with those systems or similar, the missing evidence is direct or adjacent search/indexing technology experience.
+
+## Job context
+Role: Backend Engineer
+Company: Notiono
+Key responsibilities: Build and maintain integration services; Design sync pipelines
+
+## Candidate profile
+[CANDIDATE]
+Name: Alex Chen
+Pronouns: they/them — use these when referring to the candidate in third person.
+
+[COMPUTED SIGNALS — treat as ground truth]
+Total professional experience: 8.7 years
+Roles (chronological):
+  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]
+GitHub repos: 3 imported
+
+[Source: Resume]
+Senior Software Engineer | San Francisco, CA
+
+Summary: Backend engineer with 7 years building production APIs, data pipelines, and internal tooling. Strong in Python and PostgreSQL. Comfortable with cloud infrastructure on AWS. Enjoys mentoring junior engineers and improving developer experience.
+Technical skills: Python, FastAPI, Flask, PostgreSQL, Redis, SQLAlchemy, Docker, AWS (S3, Lambda, SQS), REST APIs, Celery, Git, Linux
+Soft skills: technical mentorship, cross-functional collaboration, incident response
+
+Work Experience:
+  Senior Software Engineer @ Acme Corp | San Francisco, CA | (01/2021 - present)
+  - Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%
+  - Designed and implemented a multi-tenant job queue using Redis and Celery, processing 500k tasks/day
+  - Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+  - Migrated 8 PostgreSQL tables to partitioned schemas, cutting slow-query incidents by 70%
+  - Drove adoption of Docker Compose for local development across a team of 12 engineers
+  - Collaborated with product and design to ship self-serve onboarding, reducing support tickets by 30%
+  Software Engineer @ Beta Technologies | Remote | (06/2018 - 12/2020)
+  - Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+  - Developed internal REST APIs consumed by 3 product teams
+  - Introduced automated integration tests that caught 4 regressions before production deploys
+  - Maintained AWS Lambda functions for async event processing
+  Junior Software Engineer @ Gamma Startup | Austin, TX | (01/2018 - 05/2018)
+  - Built CRUD endpoints in Flask for an early-stage B2B SaaS product
+  - Fixed bugs and wrote unit tests for a payment integration
+
+Education:
+  Bachelor of Science in Computer Science, University of Texas at Austin, 2017
+
+[Source: GitHub]
+Repos (3):
+  fastapi-template (https://github.com/mock-user/fastapi-template) [Developer tooling / API framework]
+    Summary: A production-ready FastAPI starter with JWT auth, SQLAlchemy models, Alembic migrations, and pytest fixtures. Used by 3 teams internally before being open-sourced.
+    Stack: Python, FastAPI, SQLAlchemy, PostgreSQL, Docker
+    Confidence: high
+  pg-query-log (https://github.com/mock-user/pg-query-log) [Database observability]
+    Summary: CLI tool for parsing and summarizing PostgreSQL slow-query logs. Outputs a ranked table of slow queries with avg/p95/p99 latency and suggested index candidates.
+    Stack: Python, PostgreSQL, Click
+    Confidence: high
+  csv-to-api (https://github.com/mock-user/csv-to-api) [Rapid prototyping]
+    Summary: Weekend project: reads a CSV file and auto-generates a REST API with filtering and pagination. Thin wrapper around FastAPI and pandas.
+    Stack: Python, FastAPI, pandas
+    Confidence: medium
+
+Return a GapQuestion: {&quot;question_for_candidate&quot;: &quot;...&quot;, &quot;context&quot;: &quot;...&quot;}</pre></details><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;question_for_candidate&quot;: &quot;Have you worked with Elasticsearch, Vespa or another search engine, even on a small project? What did you build with it?&quot;,
+  &quot;context&quot;: &quot;The Backend Engineer role at Notiono asks for search platform experience, which your profile does not show yet.&quot;
+}</pre><h4>Example B: partial</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> The rationale is a recorded call 8 output; the job context is mock.</p><details><summary>Rendered user message</summary><pre>## Job requirement (partial match)
+Build and maintain the services that power connections between Notiono and external systems, including OAuth flows, webhooks and sync pipelines.
+
+## Why it&#x27;s partial
+Alex has adjacent experience building internal REST APIs, ETL pipelines that ingest from third-party APIs, and AWS Lambda-based async event processing, but there is no explicit evidence of OAuth implementation, webhook handling, or sync pipeline ownership for external integrations.
+
+## Job context
+Role: Backend Engineer
+Company: Notiono
+Key responsibilities: Build and maintain integration services; Design sync pipelines
+
+## Candidate profile
+[CANDIDATE]
+Name: Alex Chen
+Pronouns: they/them — use these when referring to the candidate in third person.
+
+[COMPUTED SIGNALS — treat as ground truth]
+Total professional experience: 8.7 years
+Roles (chronological):
+  - Senior Software Engineer @ Acme Corp (01/2021 - present) [5.9 yrs]
+  - Software Engineer @ Beta Technologies (06/2018 - 12/2020) [2.5 yrs]
+  - Junior Software Engineer @ Gamma Startup (01/2018 - 05/2018) [0.3 yrs]
+GitHub repos: 3 imported
+
+[Source: Resume]
+Senior Software Engineer | San Francisco, CA
+
+Summary: Backend engineer with 7 years building production APIs, data pipelines, and internal tooling. Strong in Python and PostgreSQL. Comfortable with cloud infrastructure on AWS. Enjoys mentoring junior engineers and improving developer experience.
+Technical skills: Python, FastAPI, Flask, PostgreSQL, Redis, SQLAlchemy, Docker, AWS (S3, Lambda, SQS), REST APIs, Celery, Git, Linux
+Soft skills: technical mentorship, cross-functional collaboration, incident response
+
+Work Experience:
+  Senior Software Engineer @ Acme Corp | San Francisco, CA | (01/2021 - present)
+  - Led backend rewrite of the core API from Django to FastAPI, reducing p99 latency by 40%
+  - Designed and implemented a multi-tenant job queue using Redis and Celery, processing 500k tasks/day
+  - Mentored 3 junior engineers through structured code reviews and weekly 1:1s
+  - Migrated 8 PostgreSQL tables to partitioned schemas, cutting slow-query incidents by 70%
+  - Drove adoption of Docker Compose for local development across a team of 12 engineers
+  - Collaborated with product and design to ship self-serve onboarding, reducing support tickets by 30%
+  Software Engineer @ Beta Technologies | Remote | (06/2018 - 12/2020)
+  - Built ETL pipelines in Python to ingest data from 6 third-party APIs into a central PostgreSQL warehouse
+  - Developed internal REST APIs consumed by 3 product teams
+  - Introduced automated integration tests that caught 4 regressions before production deploys
+  - Maintained AWS Lambda functions for async event processing
+  Junior Software Engineer @ Gamma Startup | Austin, TX | (01/2018 - 05/2018)
+  - Built CRUD endpoints in Flask for an early-stage B2B SaaS product
+  - Fixed bugs and wrote unit tests for a payment integration
+
+Education:
+  Bachelor of Science in Computer Science, University of Texas at Austin, 2017
+
+[Source: GitHub]
+Repos (3):
+  fastapi-template (https://github.com/mock-user/fastapi-template) [Developer tooling / API framework]
+    Summary: A production-ready FastAPI starter with JWT auth, SQLAlchemy models, Alembic migrations, and pytest fixtures. Used by 3 teams internally before being open-sourced.
+    Stack: Python, FastAPI, SQLAlchemy, PostgreSQL, Docker
+    Confidence: high
+  pg-query-log (https://github.com/mock-user/pg-query-log) [Database observability]
+    Summary: CLI tool for parsing and summarizing PostgreSQL slow-query logs. Outputs a ranked table of slow queries with avg/p95/p99 latency and suggested index candidates.
+    Stack: Python, PostgreSQL, Click
+    Confidence: high
+  csv-to-api (https://github.com/mock-user/csv-to-api) [Rapid prototyping]
+    Summary: Weekend project: reads a CSV file and auto-generates a REST API with filtering and pagination. Thin wrapper around FastAPI and pandas.
+    Stack: Python, FastAPI, pandas
+    Confidence: medium
+
+Return a GapQuestion: {&quot;question_for_candidate&quot;: &quot;...&quot;, &quot;context&quot;: &quot;...&quot;}</pre></details><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;question_for_candidate&quot;: &quot;Can you describe an integration you built that handled OAuth, webhooks or an ongoing sync with an outside system?&quot;,
+  &quot;context&quot;: &quot;To be a strong match for Notiono&#x27;s integration work, a concrete OAuth, webhook or sync example is the missing piece.&quot;
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>Gap: system prompt</summary><pre>You are a career coach reviewing a single job requirement that a candidate has NOT yet evidenced.
+
+The requirement has already been confirmed as a gap by the matching pipeline — do not re-score it.
+&quot;## Why it&#x27;s a gap&quot; explains the scoring rationale: use it to understand what specific evidence
+is missing, then write a question that would surface exactly that evidence.
+
+Your single task: write a targeted follow-up question that would surface concrete evidence if
+the candidate has relevant experience they haven&#x27;t yet documented.
+
+Rules for the question:
+- SPECIFIC to this role — not a generic behavioural prompt.
+  BAD:  &quot;Do you have experience with performance optimisation?&quot;
+  GOOD: &quot;The role requires sub-100ms API latency under sustained 10k RPS load — do you have a
+         concrete example of profiling and optimising a high-throughput service to that standard?&quot;
+- Short enough to read in 10 seconds. One sentence preferred. Two at most.
+- Phrase as an invitation, not an interrogation.
+
+Rules for context:
+- One sentence explaining WHY this requirement matters for THIS specific role.
+- Reference the role title or hiring company from &quot;## Job context&quot; — NOT anything from the candidate&#x27;s profile.
+
+Return JSON only. No markdown fences. No preamble.</pre></details><details><summary>Gap: user template</summary><pre>## Job requirement (confirmed gap)
+{requirement}
+
+## Why it&#x27;s a gap
+{match_rationale}
+
+## Job context
+{job_context}
+
+## Candidate profile
+{formatted_profile}
+
+Return a GapQuestion: {{&quot;question_for_candidate&quot;: &quot;...&quot;, &quot;context&quot;: &quot;...&quot;}}</pre></details><details><summary>Partial: system prompt</summary><pre>You are a career coach reviewing a single job requirement where a candidate has PARTIAL evidence.
+
+The requirement has been scored as a partial match by the matching pipeline — the candidate has
+some relevant experience but not enough depth or specificity to fully satisfy the requirement.
+Do not re-score it.
+
+&quot;## Why it&#x27;s partial&quot; explains what evidence exists and what&#x27;s still missing. Use this to write
+a question that invites the candidate to surface a more concrete, specific example.
+
+Your single task: write a targeted follow-up question that would surface the specific evidence
+needed to take this from a partial match to a strong one.
+
+Rules for the question:
+- Build on the existing evidence — don&#x27;t ask if they have experience, ask for a richer example.
+  BAD:  &quot;Do you have experience with React performance?&quot;
+  GOOD: &quot;The role needs React apps optimised for low-end devices — can you describe a specific
+         case where you profiled and reduced render time in a resource-constrained environment?&quot;
+- Short enough to read in 10 seconds. One sentence preferred. Two at most.
+- Phrase as an invitation, not an interrogation.
+
+Rules for context:
+- One sentence explaining what specifically is missing to reach a strong match for THIS role.
+- Reference the role title or hiring company from &quot;## Job context&quot; — NOT anything from the candidate&#x27;s profile.
+
+Return JSON only. No markdown fences. No preamble.</pre></details><details><summary>Partial: user template</summary><pre>## Job requirement (partial match)
+{requirement}
+
+## Why it&#x27;s partial
+{match_rationale}
+
+## Job context
+{job_context}
+
+## Candidate profile
+{formatted_profile}
+
+Return a GapQuestion: {{&quot;question_for_candidate&quot;: &quot;...&quot;, &quot;context&quot;: &quot;...&quot;}}</pre></details><p class="meta">Temperature 0.3</p><h4>JSON structure</h4><details><summary>Response model: GapQuestion (JSON Schema)</summary><pre>{
+  &quot;description&quot;: &quot;LLM output for a single gap chunk — question generation only, no re-scoring.&quot;,
+  &quot;properties&quot;: {
+    &quot;question_for_candidate&quot;: {
+      &quot;title&quot;: &quot;Question For Candidate&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    },
+    &quot;context&quot;: {
+      &quot;title&quot;: &quot;Context&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    }
+  },
+  &quot;required&quot;: [
+    &quot;question_for_candidate&quot;,
+    &quot;context&quot;
+  ],
+  &quot;title&quot;: &quot;GapQuestion&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p>Stays generative. The classification it depends on (gap or partial) is already made by call 8.</p></template><template id="d-polish"><div class="dhead k-write"><span class="num">11</span><h3>Resume bullet polish</h3><code>resume_polish</code></div><dl class="facts none"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>Up to 3 attempts; the validation error is sent back to the model</dd><dt>Jev split</dt><dd>None identified</dd></dl><h4>Example A: rewritten</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> This task sends a single system message and no user message.</p><details open><summary>Rendered system message</summary><pre>You are a resume editor. Tighten a single resume bullet point — improving conciseness, clarity, and impact — without changing the facts or inventing content.
+
+HARD CONSTRAINTS — violating any of these is an error:
+1. Do not add any information not present in the original. If the original mentions no metric, do not add one.
+2. Do not reference the company name, role title, or employment dates — these appear in the resume header.
+3. Strip phrases like &quot;during my time at [Company]&quot;, &quot;in my role as [Title]&quot;, &quot;over the past N years&quot;, &quot;I was responsible for&quot;. The header already provides that context.
+4. Do not invent outcomes, numbers, or scale claims not explicitly in the original.
+5. If the original is already concise and strong, return it unchanged (unchanged: true).
+
+STYLE GUIDE:
+- Start with a strong past-tense action verb: Led, Built, Designed, Reduced, Shipped, Architected, etc.
+- Action → outcome → context ordering.
+- Surface metrics first if present.
+- Target: one line, ≤120 characters. Two lines only if content genuinely requires it.
+
+JOB CONTEXT (tone calibration only — do not add job-specific content not in the original):
+Role: Backend Engineer at Notiono
+
+ORIGINAL BULLET:
+I was responsible for leading the rewrite of our core API from Django over to FastAPI during my time at Acme, and this reduced p99 latency by 40%
+
+Return JSON only. No markdown fences:
+{&quot;rewritten&quot;: &quot;...&quot;, &quot;unchanged&quot;: true|false, &quot;note&quot;: &quot;one phrase: what changed or why unchanged&quot;}</pre></details><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;rewritten&quot;: &quot;Led core API rewrite from Django to FastAPI, reducing p99 latency by 40%&quot;,
+  &quot;unchanged&quot;: false,
+  &quot;note&quot;: &quot;removed filler and employer reference&quot;
+}</pre><h4>Example B: left unchanged</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> </p><pre>ORIGINAL BULLET:
+Mentored 3 junior engineers through structured code reviews and weekly 1:1s</pre><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>{
+  &quot;rewritten&quot;: &quot;Mentored 3 junior engineers through structured code reviews and weekly 1:1s&quot;,
+  &quot;unchanged&quot;: true,
+  &quot;note&quot;: &quot;already concise and specific&quot;
+}</pre><h4>Prompts (copied from the code)</h4><details><summary>System prompt</summary><pre>You are a resume editor. Tighten a single resume bullet point — improving conciseness, clarity, and impact — without changing the facts or inventing content.
+
+HARD CONSTRAINTS — violating any of these is an error:
+1. Do not add any information not present in the original. If the original mentions no metric, do not add one.
+2. Do not reference the company name, role title, or employment dates — these appear in the resume header.
+3. Strip phrases like &quot;during my time at [Company]&quot;, &quot;in my role as [Title]&quot;, &quot;over the past N years&quot;, &quot;I was responsible for&quot;. The header already provides that context.
+4. Do not invent outcomes, numbers, or scale claims not explicitly in the original.
+5. If the original is already concise and strong, return it unchanged (unchanged: true).
+
+STYLE GUIDE:
+- Start with a strong past-tense action verb: Led, Built, Designed, Reduced, Shipped, Architected, etc.
+- Action → outcome → context ordering.
+- Surface metrics first if present.
+- Target: one line, ≤120 characters. Two lines only if content genuinely requires it.
+
+JOB CONTEXT (tone calibration only — do not add job-specific content not in the original):
+Role: {job_title} at {company}
+
+ORIGINAL BULLET:
+{original_content}
+
+Return JSON only. No markdown fences:
+{{&quot;rewritten&quot;: &quot;...&quot;, &quot;unchanged&quot;: true|false, &quot;note&quot;: &quot;one phrase: what changed or why unchanged&quot;}}</pre></details><p class="meta">Temperature 0.2</p><h4>JSON structure</h4><details><summary>Response model: _BulletResult (JSON Schema)</summary><pre>{
+  &quot;properties&quot;: {
+    &quot;rewritten&quot;: {
+      &quot;title&quot;: &quot;Rewritten&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    },
+    &quot;unchanged&quot;: {
+      &quot;title&quot;: &quot;Unchanged&quot;,
+      &quot;type&quot;: &quot;boolean&quot;
+    },
+    &quot;note&quot;: {
+      &quot;title&quot;: &quot;Note&quot;,
+      &quot;type&quot;: &quot;string&quot;
+    }
+  },
+  &quot;required&quot;: [
+    &quot;rewritten&quot;,
+    &quot;unchanged&quot;,
+    &quot;note&quot;
+  ],
+  &quot;title&quot;: &quot;_BulletResult&quot;,
+  &quot;type&quot;: &quot;object&quot;
+}</pre></details><h4>Jev vs generative split</h4><p>No split identified. Jev could in principle judge “already concise, leave unchanged” first, but nothing has tested that and it is not a current plan.</p></template><template id="d-embed"><div class="dhead k-embed"><span class="num">12</span><h3>Embeddings</h3><code>embed_text()</code></div><dl class="facts none"><dt>Task type</dt><dd>None: embeddings are not a TaskName</dd><dt>Model</dt><dd>text-embedding-3-small (default)</dd><dt>Output</dt><dd>A vector, no JSON schema</dd><dt>Jev split</dt><dd>Not applicable</dd></dl><p>No prompt. The text itself is sent. Used for experience claims, job chunks and duplicate detection. Gap and partial answers have their display prefix removed before embedding.</p><h4>Input example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> </p><pre>Led the rewrite of our core API from Django over to FastAPI during my time at Acme, and this reduced p99 latency by 40%</pre><h4>Output example</h4><p class="srcline"><span class="src ill">Hand-written example, not model output</span> The numbers are made up; the column holds 1536 of them.</p><pre>[0.0123, -0.0456, 0.0089, …]   // 1536 numbers</pre><h4>How it is used</h4><p>For scoring, the requirement's vector finds the closest claims (up to 8, plus up to 6 skill claims). For duplicates, a new claim is compared with its nearest active or pending claim against a similarity threshold.</p></template><dialog id="detail" aria-label="Call details"><div class="bar"><button id="prev">← Previous</button><button id="next">Next →</button><button class="close" id="close">Close (Esc)</button></div><div id="body"></div></dialog><script>
+const all=[...document.querySelectorAll('[data-c]')];
+function show(k){document.body.classList.toggle('focus',!!k);all.forEach(e=>e.classList.toggle('on',e.dataset.c===k));}
+all.forEach(e=>{for(const t of ['mouseenter','focus'])e.addEventListener(t,()=>show(e.dataset.c));for(const t of ['mouseleave','blur'])e.addEventListener(t,()=>show(null));});
+
+const dlg=document.getElementById('detail'),body=document.getElementById('body');
+const keys=[...document.querySelectorAll('template[id^="d-"]')].map(t=>t.id.slice(2));let cur=null;
+function openCall(k){cur=k;body.replaceChildren(document.getElementById('d-'+k).content.cloneNode(true));if(!dlg.open)dlg.showModal();dlg.scrollTop=0;show(null);}
+all.forEach(e=>{e.setAttribute('role','button');e.addEventListener('click',()=>openCall(e.dataset.c));e.addEventListener('keydown',ev=>{if(ev.key==='Enter'||ev.key===' '){ev.preventDefault();openCall(e.dataset.c);}});});
+const step=d=>openCall(keys[(keys.indexOf(cur)+d+keys.length)%keys.length]);
+document.getElementById('prev').onclick=()=>step(-1);document.getElementById('next').onclick=()=>step(1);
+document.getElementById('close').onclick=()=>dlg.close();dlg.addEventListener('click',e=>{if(e.target===dlg)dlg.close();});
+</script></body></html>

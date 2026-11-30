@@ -263,3 +263,26 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
 - `jev-lines` as built cut real pay and role text because of the contiguous-span rule chosen here, not because of Jev's answers. Allowing gaps (a check chosen after the results) keeps that text and drops legal blocks inside the posting. Needs confirming on other pages, and an app change to support gaps.
 - This was the last of the main planned benchmarks. Next: decide how Jev goes into the app, then the public view fix.
 - Back at the dev machine: `planning/pending-commits.md` removed. Work is staged for the user to commit.
+
+## 29. Model call map
+- The match_score and job_bounds work was committed by the user.
+- Added `planning/llm-call-map.html` (static, self-contained): the 11 LLM tasks plus embeddings, and the flows that call them. Traced from the code, no model calls made. It is a snapshot and will not update itself. Not staged.
+- Added click-for-details panels to the call map: input and output examples, prompts, JSON schemas, task type and Jev split. Prompts and schemas are generated from the code. Scoring and boundary outputs are recorded from earlier mock-data runs; the rest are hand-written, labeled as such, and checked against the response models. No new model calls. The generator script is a temporary file, not in the repo.
+
+## 30. Decision: simple v1 for splitting requirement scoring
+- Jev decides the score (and other classifications) without selecting or ranking claims. A capable generative model gets the same context plus Jev's decision, writes text supporting it and cites its sources. It makes no scoring decision.
+- Why: easier to build, fewer moving parts, and it gives a baseline. Aligning the evidence behind the score with the sources in the text is deferred until that baseline exists.
+- General approach: use Jev in the most straightforward way, take classification and scoring away from generative models, establish a new baseline, then iterate. The claim-selection test proposed earlier is not being built now.
+
+## 31. v1 plan written; call map corrected
+- Plan: `planning/jev-v1-scoring-split.md`. Not started; four points need confirmation. No paid calls.
+- Found while planning: the Jev API key is missing from the infrastructure files and must be added before any task is routed to Jev.
+- Corrected the call map's scoring note: code already derives both flags from the semantic type for 7 of 8 types (first scoring run only).
+
+## 32. Plan clarifications
+- Corrected the plan: "strong and partial blurbs not counted in scoring" was wrong. Score counts, gap questions and the letter ignore `include_in_scoring`. Plan now says Jev decides a score or "not scored", with two code overrides.
+- Checked source names: user-facing labels are inconsistent today. Plan now proposes Resume, GitHub and Additional Context, with detailed stored values. Awaiting confirmation.
+
+## 33. Plan approved
+- Approved: both code overrides, keeping stored type and flags on rescore, code-written "not scored" explanations, and the three source names for tailorings, letters and exports (experience pages unchanged). Building has not started.
+- Plan, call map and log staged for the user to commit.
