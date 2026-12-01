@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Loader2, AlertCircle, Copy, CheckCircle2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sourceNames } from '@/lib/sources';
 import { groupChunksForAnalysis } from '@/lib/chunks';
 import type { ChunksResponse, JobChunk } from '@/types';
 import { TailoringErrorState } from '@/components/dashboard/TailoringErrorState';
@@ -12,14 +13,6 @@ interface RequirementAnalysisProps {
   error: string | null;
   jobUrl?: string | null;
 }
-
-const SOURCE_LABELS: Record<string, string> = {
-  resume: 'Resume',
-  github: 'GitHub',
-  user_input: 'Direct Input',
-  gap_response: 'Direct Input',
-  additional_experience: 'Additional Context',
-};
 
 const SCORE_LABELS: Record<number, string> = {
   2: 'Strong',
@@ -31,7 +24,7 @@ const SCORE_LABELS: Record<number, string> = {
 function chunkToMarkdown(chunk: JobChunk): string {
   const score = chunk.match_score != null ? (SCORE_LABELS[chunk.match_score] ?? String(chunk.match_score)) : 'Pending';
   const sources = chunk.experience_sources ?? [];
-  const source = sources.length ? sources.map(s => SOURCE_LABELS[s] ?? s).join(', ') : null;
+  const source = sources.length ? sourceNames(sources).join(', ') : null;
   const meta = [
     `[${chunk.chunk_type.toUpperCase()}]`,
     `pos:${chunk.position}`,
@@ -154,7 +147,7 @@ function BoolField({ label, value }: { label: string; value: boolean }) {
 
 function ChunkRow({ chunk }: { chunk: JobChunk }) {
   const sources = chunk.experience_sources ?? [];
-  const source = sources.length ? sources.map(s => SOURCE_LABELS[s] ?? s).join(', ') : null;
+  const source = sources.length ? sourceNames(sources).join(', ') : null;
 
   return (
     <div className={cn(

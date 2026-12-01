@@ -98,6 +98,11 @@ data "azurerm_key_vault_secret" "prod_field_encryption_key" {
   key_vault_id = azurerm_key_vault.tailord.id
 }
 
+data "azurerm_key_vault_secret" "prod_typesafe_api_key" {
+  name         = "prod-typesafe-api-key"
+  key_vault_id = azurerm_key_vault.tailord.id
+}
+
 # -----------------------------
 # STAGING SECRETS (data sources)
 # Fully isolated from prod: separate database user, separate storage account,
@@ -150,5 +155,10 @@ data "azurerm_key_vault_secret" "staging_github_app_webhook_secret" {
 
 data "azurerm_key_vault_secret" "staging_field_encryption_key" {
   name         = "staging-field-encryption-key"
+  key_vault_id = azurerm_key_vault.tailord.id
+}
+
+data "azurerm_key_vault_secret" "staging_typesafe_api_key" {
+  name         = "staging-typesafe-api-key"
   key_vault_id = azurerm_key_vault.tailord.id
 }

@@ -1,0 +1,126 @@
+{
+  "semantic_type": {
+    "amzn-01:23": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    },
+    "gh-02:16": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    },
+    "site-03:25": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    },
+    "wd-01:13": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    },
+    "wd-01:16": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    },
+    "wd-03:15": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    },
+    "wd-03:17": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    },
+    "wwr-02:6": {
+      "label": "other",
+      "reason": "a pure section label, lead-in or banner: it says nothing a candidate could have or lack, and the label set has no header class, so `other` applies. Both silver labelers labeled it by the section it introduces."
+    }
+  },
+  "match_score": {
+    "amzn-01:23:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "gh-02:16:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "site-03:25:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "wd-01:13:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "wd-01:16:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "wd-03:15:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "wd-03:17:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "wwr-02:6:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a section label or banner is not a requirement, so it is not scored (the agreed set gave two of these a 2, a strong match)."
+    },
+    "ashby-02:11:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "ashby-05:10:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "gh-03:8:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "gh-05:5:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "gh-06:7:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "gh-07:6:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "lever-05:7:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "wd-02:5:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "wd-03:5:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0)."
+    },
+    "lever-06:4:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "intro paragraph rule: scored only when it showcases the candidate; otherwise -1, never a gap (0). Chunk type is company_description but it reads as a role intro. Flagged for later review."
+    },
+    "wd-01:2:alex-chen-backend-engineer": {
+      "label": -1,
+      "reason": "a location line is not a requirement (production rubric). Flagged for later review."
+    },
+    "site-03:22:alex-chen-backend-engineer": {
+      "label": 1,
+      "reason": "intro paragraph rule: scoring it showcases the candidate (the profile shows developer experience work). Both silver labelers said -1; judgment call, flagged for later review."
+    },
+    "amzn-01:29:alex-chen-backend-engineer": {
+      "label": 1,
+      "reason": "intro paragraph rule: scoring it showcases the candidate (the profile shows design, code review and incident response). Both silver labelers said -1; judgment call, flagged for later review."
+    },
+    "ashby-03:11:alex-chen-backend-engineer": {
+      "label": 1,
+      "reason": "intro paragraph rule: scoring it showcases the candidate (the profile shows latency and throughput work, though not search). Both silver labelers said -1; judgment call, flagged for later review."
+    }
+  }
+}

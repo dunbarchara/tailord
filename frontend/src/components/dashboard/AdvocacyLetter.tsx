@@ -2,6 +2,7 @@
 
 import ReactMarkdown from 'react-markdown';
 import { cn } from '@/lib/utils';
+import { sourceNames } from '@/lib/sources';
 import { TailoringHeader } from '@/components/dashboard/TailoringHeader';
 import type { Tailoring, AdvocacyStatement } from '@/types';
 
@@ -25,7 +26,7 @@ function SourceTags({ sources }: { sources: string[] }) {
   if (!sources.length) return null;
   return (
     <span className="text-xs text-text-tertiary ml-1">
-      {sources.map((s) => `[${s}]`).join(' ')}
+      {sourceNames(sources).map((s) => `[${s}]`).join(' ')}
     </span>
   );
 }

@@ -107,26 +107,23 @@ cd backend
 docker compose up -d          # PostgreSQL :5432 + Azurite blob storage :10000
 cp .env.example .env
 # Required: DATABASE_URL, API_KEY, AZURE_STORAGE_CONNECTION_STRING, AZURE_STORAGE_CONTAINER
+# Required by the model registry: LLM_BASE_URL, LLM_API_KEY, TYPESAFE_API_KEY (see below)
 # Optional for local LLM: LLM_BASE_URL=http://localhost:1234/v1, LLM_MODEL=<your-model>
 uv sync
 uv run alembic upgrade head   # apply migrations (requires db container to be up)
 uv run uvicorn app.main:app --reload   # http://localhost:8000
 ```
 
+### One command
+
+From the repo root (with Docker Desktop running):
+
+```bash
+npm ci          # one-time
+npm run dev     # infra, migrations, backend, frontend — and prints every local URL
 ```
-For native Alloy specifically, your dev flow should be four terminals:
-  # terminal 1 — infra
-  cd backend && docker compose up
 
-  # terminal 2 — log shipping
-  cd backend && alloy run alloy-native.config --storage.path=/tmp/alloy-native-data
-
-  # terminal 3 — backend
-  cd backend && uv run uvicorn app.main:app --reload
-
-  # terminal 4 — frontend
-  cd frontend && npm run dev
-```
+Logs, metrics and traces are available in Grafana at http://localhost:3001 with no extra setup. See `CLAUDE.md` for the other `npm run dev:*` commands.
 
 The `docker compose` stack starts two services: Postgres 16 and [Azurite](https://github.com/Azure/Azurite) (Azure Blob Storage emulator). A third `storage-init` container runs once on first start to create the `uploads` container and configure CORS. Local Azurite values for `.env`:
 
@@ -150,6 +147,7 @@ The Azurite account key above is the well-known public default shipped with ever
 | `LLM_BASE_URL` | backend | OpenAI-compatible endpoint (omit to use OpenAI directly) |
 | `LLM_API_KEY` | backend | LLM API key (omit for local models) |
 | `LLM_MODEL` | backend | Model name (`gpt-4o-mini`, `qwen2.5-72b`, etc.) |
+| `TYPESAFE_API_KEY` | backend | TypeSafe (Jev) API key; required at startup |
 | `STORAGE_PROVIDER` | backend | `azure` or `aws` |
 
 ---

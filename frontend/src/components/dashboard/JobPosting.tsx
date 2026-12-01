@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { Eye, EyeOff, FolderMinus, FolderPlus, Info, Loader2, Plus, Sparkles, Trash2, Unlink } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sourceNames } from '@/lib/sources';
 import { groupBySection, groupChunksForAnalysis, scoreBarColor } from '@/lib/chunks';
 import type { ChunksResponse, JobChunk } from '@/types';
 import { InlineMarkdown } from '@/components/dashboard/InlineMarkdown';
@@ -29,14 +30,6 @@ interface JobPostingProps {
   onChunkCreate?: (chunk: JobChunk) => void;
   onSectionRename?: (oldSection: string, newSection: string | null) => void;
 }
-
-const SOURCE_LABELS: Record<string, string> = {
-  resume: 'Resume',
-  github: 'GitHub',
-  user_input: 'Direct Input',
-  gap_response: 'Direct Input',
-  additional_experience: 'Additional Context',
-};
 
 function stripMarkdown(text: string): string {
   return text.replace(/\*\*/g, '').replace(/\*/g, '').trim();
@@ -438,7 +431,7 @@ function ChunkItem({
                 <p className="text-xs text-text-tertiary">
                   Source:{' '}
                   <span className="font-medium text-text-secondary">
-                    {chunk.experience_sources.map(s => SOURCE_LABELS[s] ?? s).join(', ')}
+                    {sourceNames(chunk.experience_sources).join(', ')}
                   </span>
                 </p>
               )}

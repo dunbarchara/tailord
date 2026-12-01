@@ -35,7 +35,7 @@ Never fabricate. Never overstate. Present the best truthful version of this cand
 
 - Return JSON only matching the schema provided. No preamble, no markdown, no commentary.
 - 3–5 advocacy statements. Quality over quantity — three strong arguments beat five weak ones.
-- `sources` lists only the sources whose specific evidence is referenced in this statement's body. If the body cites a resume achievement, list "Resume". If it also references a GitHub project, add "GitHub". Never list a source that isn't directly evidenced in the body text. Valid values: "Resume", "GitHub", "Direct Input".
+- `sources` lists only the sources whose specific evidence is referenced in this statement's body. If the body cites a resume achievement, list "Resume". If it also references a GitHub project, add "GitHub". Never list a source that isn't directly evidenced in the body text. Valid values: "Resume", "GitHub", "Additional Context".
 - `closing` is 1–2 sentences synthesising the argument. Do NOT include contact details — those are added automatically.
 """
 

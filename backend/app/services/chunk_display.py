@@ -10,11 +10,23 @@ import re
 
 _NOISE_PATTERN = re.compile(r"^(\[[^\]]+\]\([^)]+\)|!\[[^\]]*\]\([^)]+\))$")
 
+# The three names users see for where evidence came from. Stored values stay detailed.
+# Mirrored in frontend/src/lib/sources.ts.
 SOURCE_LABELS: dict[str, str] = {
     "resume": "Resume",
     "github": "GitHub",
-    "user_input": "Additional context",
+    "github_pr": "GitHub",
+    "user_input": "Additional Context",
+    "gap_response": "Additional Context",
+    "partial_response": "Additional Context",
+    "additional_experience": "Additional Context",
 }
+
+
+def source_labels(sources: list[str]) -> list[str]:
+    """Display names for stored source values, in order, without repeats. An unknown value is
+    shown as it is."""
+    return list(dict.fromkeys(SOURCE_LABELS.get(s, s) for s in sources if s))
 
 
 def is_display_ready(chunk) -> bool:

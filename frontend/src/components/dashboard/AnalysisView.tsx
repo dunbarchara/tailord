@@ -3,6 +3,7 @@
 import { useMemo, useState } from 'react';
 import { CheckCircle2, ChevronDown, ChevronUp, Eye, EyeOff, Filter, Loader2, MousePointerClick, RefreshCw } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { sourceNames } from '@/lib/sources';
 import type { ChunksResponse, ExperienceClaim, GapAnalysis, JobChunk } from '@/types';
 import { InlineMarkdown } from '@/components/dashboard/InlineMarkdown';
 import { JobPosting } from '@/components/dashboard/JobPosting';
@@ -57,14 +58,6 @@ interface ChunkContextPanelProps {
 }
 
 /* ─── Constants ──────────────────────────────────────────────────────────── */
-
-const SOURCE_LABELS: Record<string, string> = {
-  resume: 'Resume',
-  github: 'GitHub',
-  user_input: 'Direct Input',
-  gap_response: 'Direct Input',
-  additional_experience: 'Additional Context',
-};
 
 const SCORE_CONFIG = {
   strong: {
@@ -351,7 +344,7 @@ function ChunkContextPanel({ chunk, tailoringId, gapQuestion, answeredChunk, par
   const variant = scoreToVariant(chunk.match_score);
   const config = SCORE_CONFIG[variant];
   const sources = chunk.experience_sources ?? [];
-  const source = sources.length ? sources.map(s => SOURCE_LABELS[s] ?? s).join(', ') : null;
+  const source = sources.length ? sourceNames(sources).join(', ') : null;
 
   const hasAdvocacy = !!chunk.advocacy_blurb && variant !== 'gap';
   const hasRationale = !!chunk.match_rationale && (variant === 'partial' || variant === 'gap');

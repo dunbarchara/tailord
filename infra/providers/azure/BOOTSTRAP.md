@@ -216,6 +216,11 @@ az keyvault secret set --vault-name tailord-kv --name staging-github-app-webhook
 # Generate each with: python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"
 az keyvault secret set --vault-name tailord-kv --name prod-field-encryption-key    --value "<generated-fernet-key>"
 az keyvault secret set --vault-name tailord-kv --name staging-field-encryption-key --value "<generated-fernet-key>"
+
+# TypeSafe (Jev) API key: required at backend startup. Export it in your shell first, so the
+# value is not typed into the command.
+az keyvault secret set --vault-name tailord-kv --name prod-typesafe-api-key    --value "$TYPESAFE_API_KEY"
+az keyvault secret set --vault-name tailord-kv --name staging-typesafe-api-key --value "$TYPESAFE_API_KEY"
 ```
 
 After uploading, the `.pem` files can be deleted — Key Vault is the source of truth.

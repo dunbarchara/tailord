@@ -1,0 +1,295 @@
+# Session log: Jev eval testing (started 2026-11-28)
+
+Entries are in the order the work happened. The first three were written after the fact, when the log was requested.
+
+## 1. Repository recap
+- Checked branch, recent commits and planning files. `dunbarchara/jev` was clean, matched its remote-tracking branch (no fetch run), and was 18 commits ahead of local `main`.
+- A combined command that also checked for a pull request was denied. I reran only the local git and file checks, so pull request status is unchecked.
+- Per `jev-and-evals.md`: per-task model routing and the classification eval harness are done, `semantic_type` is benchmarked, and two chunking bugs are fixed. Jev handles no production task yet.
+
+## 2. Remaining benchmarks and phases
+- Planned and not yet benchmarked: `match_score` and `job_bounds`.
+- I found no numbered dependency tiers in the plans I searched, only two chains: `job_bounds` -> chunks -> `semantic_type`, and claims -> retrieval -> `match_score`.
+- Proposed phases: (1) `match_score`, (2) `job_bounds`, (3) possible extras (claim classification, gap yes/no decisions), each needing confirmation that it is a standalone decision.
+- The plan's fit table lists claim dedup as an LLM task. A code search suggests it uses embedding similarity (`app/services/claim_dedup.py`; search and partial output only, not a full review).
+
+## 3. Agreed next step
+Start Phase 1 with a check of the `match_score` labels. No paid calls.
+
+## 4. `match_score` label check
+Read the labeling tool, label definitions, scoring rubric (the production prompt) and adjudications, then compared both silver label sets, the agreed set and the adjudicated set over all 478 items. No labels, code or prompts were changed.
+
+**Already handled:** `adjudications.json` sets the 8 section labels and banners to -1 (this changed 2 labels; the other 6 were already -1).
+
+**The 78 disagreements between the two labelers:**
+
+| Group | Count |
+|---|---|
+| 1 (partial) vs 2 (strong) | 29 |
+| 0 (gap) vs 1 (partial) | 20 |
+| Scored vs not scored (-1) | 27 |
+
+Of the 27, 19 are `role_description` chunks: 18 role intro paragraphs and 1 bullet (`wd-01:10`). The other 8 are 4 requirements, 2 section labels (already adjudicated), 1 company description and 1 location line.
+
+**Findings**
+1. **Role intro paragraphs** ("We're looking for a ... You'll ...") drive most of the scored-vs-not split. The rubric has no explicit rule for them.
+2. **Two non-requirements are still scored in the adjudicated set:** `wd-01:2` (a location line, labeled 1; the rubric says location lines are -1) and `lever-06:4` (an intro paragraph typed as company description, labeled 0).
+3. **Years in a specific field:** rubric rule 3 says to compare year thresholds with total experience (8.7 years for the test profile). Read literally, requirements such as 5+ years in product design or recruiting would score 2. Both labelers scored many unrelated-field items 0 instead. Borderline cases are inconsistent: `site-01:16` (SRE/DevOps) is 0, while `lever-01:15` (data pipelines) and `gh-07:14` (performance-sensitive web apps) are 2 in the final labels.
+   - This may also affect the live app: a model that follows rule 3 literally could overstate a candidate's fit. This comes from reading the prompt; I have not tested model behavior.
+4. **The 1-vs-2 and 0-vs-1 splits** (49 items) are adjacent levels. From the list, many look like judgment calls (for example soft skills). I did not re-judge them one by one.
+
+**Limit:** I reviewed disagreements, non-requirement chunk types and year-based items. Other items where both labelers agree were not audited.
+
+## 5. Proposed label rules (awaiting decision)
+- **A.** Role intro paragraphs: -1. The individual responsibility bullets are scored separately in most postings (not checked for every posting).
+- **B.** `wd-01:2` and `lever-06:4`: -1.
+- **C.** Year thresholds in a specific field: count only relevant experience; if it falls short, score 0. This differs from the current production wording, so the rule given to the benchmarked models must be updated to match, or the comparison is unfair. Changing the prompt used by the live app is a separate decision. The affected items need review against the test profile.
+- **D.** Adjacent-level splits: leave the labels as they are. Report results per label source, with agreed and contested items separated and a measure that gives partial credit for being one level off.
+
+Corrections would go in `adjudications.json` with a reason each; the silver label files stay untouched.
+
+## 6. Decisions from review
+- **A. Intro paragraphs:** score as 1 or 2 when it showcases the candidate's experience; otherwise -1 (unscored), never 0 (gap). Whether the live app behaves this way still needs checking.
+- **B. `wd-01:2` and `lever-06:4`:** use judgment, and note for later review. These are test answer labels only. Both will be -1 (`lever-06:4` follows from rule A).
+- **C. Years in a specific field:** no change to the app; give reasonable benefit of the doubt, since claims rarely say how long each skill was used. Existing labels stay; report year items separately.
+  - **Backlog (review later):** rubric rule 3 uses total career years and never allows 1 (partial) for an unmet year threshold. That does not allow "partial" for a case like 5+ years of Kubernetes asked, 1 year evidenced. Read literally, it can also score unrelated-field requirements as 2.
+- **D. Jev judgment:** answers with a logical basis are acceptable even when they differ from labels. Keep the strict score and add a "reasonable answer" score. Review both models' disagreements without showing which model gave each answer.
+- **Priority:** use Jev's speed and cost advantage wherever practical, tuning prompts as needed.
+
+## 7. Approved: steps 1 to 5
+1. Update labels and test instructions for A and B, rechecking intro paragraphs.
+2. Add `match_score` support to the harness, with partial credit for off-by-one answers.
+3. Dry-run cost estimate.
+4. Run Jev vs `gpt-5.4-mini` and review disagreements.
+5. If Jev holds up, test the split design (Jev scores, a generative model writes).
+
+**Rule:** get approval for a dollar amount before any paid call. About $5 is available on the Jev account.
+
+## 8. Step 1: label corrections (done, free)
+- Tagged 25 role intro paragraphs in `evals/data/labels/intro_paragraphs.json` (picked by reading the longer description-type paragraph chunks). Final labels: 10 unscored, 12 partial, 3 strong, none a gap.
+- Added corrections to `adjudications.json`, each with a reason; silver and agreed files are untouched. The adjudicated set now differs from the agreed set on 16 `match_score` labels (2 before).
+  - 9 intro paragraphs from gap to -1, plus `lever-06:4` (rule A/B).
+  - `wd-01:2` (location line) to -1 (B).
+  - **Review later (my judgment; both labelers said -1):** `site-03:22`, `amzn-01:29` and `ashby-03:11` to partial, because scoring them showcases experience. `amzn-01:29` is the weakest case.
+- Company-only blurbs were left unchanged.
+- Rebuilding also rewrote timestamps in `semantic_type.adjudicated.jsonl`; I restored that file.
+
+**Live app finding (from code reading):** `chunk_matcher.py` forces `role_description` chunks into scoring and display, and gap analysis picks up any displayed chunk scored 0. So an intro paragraph scored 0 shows as a gap. Rule A is not enforced; it depends on the model returning -1. **Backlog:** app change.
+
+## 9. Step 2: `match_score` in the eval harness (done, free)
+- New task `evals/tasks/match_score.py`: a 4-way choice (2, 1, 0, -1). Both models get the same instructions, condensed from the production rubric (without its examples), plus rule A. The total-years rule is unchanged (decision C).
+- This measures scoring on its own, not the current combined production call.
+- For tagged intro paragraphs, "gap" and "not scored" count as the same answer, for labels and predictions.
+- Reports now include partial credit (0.5 for one level off), weighted kappa and agreement on whether to score.
+- Added a `match` suite (`gpt-5.4-mini`, `jev-1.14.0`) and tests. Eval unit tests passed (one skipped); ruff lint and format checks passed. I did not run the full backend suite.
+- Not yet built: reporting year-requirement items separately (C) and the "reasonable answer" score (D). Both come with step 4.
+
+## 10. Step 3: cost dry run (done, nothing called)
+| Model | Calls | Estimate |
+|---|---|---|
+| `gpt-5.4-mini` | 478 | $0.2867 |
+| `jev-1.14.0` | 478 | $0.0210 |
+| **Total** | | **$0.3077** (suggested cap $0.4615) |
+
+The saved retrieval data is reused, so no new embedding cost. **Waiting for approval.** Nothing has been committed.
+
+## 11. Step 4: benchmark run (approved cap $0.47)
+961 calls (including retries), **$0.3095 spent**, no errors; 5 rate-limit backoffs, all recovered. Repeated `llm_call_log_write_failed` warnings appeared; likely the app's own call logging with no local database (not checked). Report: `planning/results/match_score.md`.
+
+## 12. Clarified product rules
+- **Private view:** never hide scoring data. Gaps are always shown, with the reason.
+- **Public view:** showcases strong and partial matches with advocacy text; gaps are not highlighted.
+- **Intro paragraphs (job or company):** score when it is a real surface to showcase experience for this role; otherwise "not applicable". It should not count as a gap merely for being unrelated to the role (for example, a company's social platform when applying for a security role).
+- Decisions should be consistent, explainable and transparent.
+
+**How this fits section 8:** the existing "not scored" result (-1, status `skipped`) is the "not applicable" mechanism. The earlier finding does not mean gaps should be hidden. The gap is only that an intro scored 0 counts as a real gap, because nothing turns it into "not applicable". Any later fix should set it to not applicable at scoring time, with a recorded reason, and never filter real gaps out of the private view.
+
+**View check (code reading only, not run; not every component was read):**
+- The private chunks endpoint returns every chunk, unfiltered. The posting view colors gaps and shows their reason when expanded.
+- The private posting and analysis views leave out chunks marked not to display or not display-ready (and the posting view, chunks without a section). This is not based on the score. I did not check whether any scored gap can end up in those groups.
+- The public view gives gaps no highlight and hides the reason on screen.
+- **Review soon:** the public endpoint (`get_public_tailoring`) sends the full chunk data when the posting is public, including gap scores and `match_rationale`. A visitor could read them in the page's network data even though the screen hides them. Not changed.
+
+## 13. Step 4: benchmark results (adjudicated labels, 478 items)
+| | `gpt-5.4-mini` | `jev-1.14.0` |
+|---|---|---|
+| Strict accuracy | 74.5% | 78.9% |
+| Partial credit | 82.4% | 85.7% |
+| "Reasonable answer" (blind review) | 88.7% | 92.3% |
+| Median latency | 811 ms | 85 ms |
+| Cost per 1k items | $0.60 | $0.044 |
+
+- Jev is ahead on strict accuracy (p = 0.028) and on reasonable answers (34 items only Jev got right vs 17 only mini, p = 0.024). On this standalone test Jev was about 14x cheaper and 10x faster.
+- Cost: $0.2883 mini, $0.0212 Jev.
+
+## 14. Step 4: "reasonable answer" review
+- 153 items had a model answer differing from the label. For each, I saw the item and the distinct answers (label and models mixed, unattributed) and marked every reasonable one. Verdicts: `planning/results/match_score_review_verdicts.txt`. Items where both models matched the label count as reasonable without review.
+- Standards fixed beforehand: a named tool absent from the profile is a gap; related evidence supports partial or strong for soft skills and responsibilities; non-requirements stay unscored, and company or team blurbs may be scored only when they describe related work.
+- **Limits:** one reviewer (Claude, the same model family as the labelers). I had already seen the overall confusion totals. I judged against the full test profile, while models saw only the header and retrieved context. One mock profile, mock postings.
+- **Main weaknesses** (answers judged not reasonable):
+  - Jev (37): 18 scored a non-requirement (mostly company or team blurbs, some intros, a location line, a section label), 10 overrated, 7 underrated, 1 skipped a scorable item, 1 marked a non-requirement as a gap.
+  - Mini (54): 27 scored a non-requirement, 22 overrated, 5 skipped something scorable.
+  - Both received the same instructions, which say company descriptions are unscored and have no relevance rule for company blurbs. **Prompt tuning:** add the clarified rule from section 12, then rerun (paid).
+- **Jev confidence** (its `confidence` field): at 0.7 or higher, 99.0% reasonable on 43% of items; at 0.5 or higher, 97.8% on 67%. Thresholds were checked on this same data. Most of Jev's unreasonable answers had confidence under 0.5.
+- **Years items (33):** reasonable on 32 (mini) and 31 (Jev). I judged `site-01:16` as a gap only, which is stricter than the total-years instruction.
+- **Labels to review:** I judged 8 adjudicated labels not reasonable: `gh-08:24`, `site-03:39`, `site-03:41`, `wd-01:7`, `wd-01:10`, `wd-01:14`, `wd-01:18`, `wwr-01:19`. Labels were not changed.
+
+## 15. Step 5: proposed design (not built; no spend)
+- Jev passes the quality bar on this test.
+- Because the private view must explain gaps, every **scored** item (gap, partial, strong) still needs generated text: a reason, plus advocacy text for partial and strong. Only unscored items can skip the generative call, so end-to-end savings will be much smaller than the scoring-only result.
+- Compare: (A) the current combined production call, with (B) Jev scoring, then `gpt-5.4-mini` writing text for the given score. Measure quality, including whether the text agrees with the score, plus cost, time to first score and total time.
+- A possible benefit to measure: scores could appear first, with text filled in afterwards.
+- Needs a dry-run estimate and approval before any paid call.
+
+## 16. Decisions after the match score results
+- **Use Jev wherever it reasonably makes sense.** Where a flow mixes classification and writing: Jev classifies, then a generative model writes text given that classification and the context. Comparable quality differences are acceptable; handle limits with prompts or better instrumentation and iterate.
+- The public view data issue is recorded in the new `planning/critical-todos.md`, to do after the Jev work.
+- Further paid runs are fine if each cost is approved first.
+- Commit in manageable pieces; find a good point soon.
+
+## 17. Step 5: building the split test
+- `backend/evals/probes/split_scoring.py` compares (A) the app's single-item vector scoring call with (B) the stored Jev score followed by a `gpt-5.4-mini` call that only writes text. It does not cover the app's batched scoring paths.
+- B reuses the stored Jev results (no new Jev cost) and uses Jev's raw score, without the hand-tagged intro normalization the app would not have.
+- Unscored (-1) items get no writing call. The writer can flag a score it thinks is wrong; the flag does not change the score.
+- `vector` is the code's default matching mode, so arm A matches the default single-item path (deployed settings only searched for an override in the Azure Terraform files).
+
+## 18. Step 5: dry run (nothing called)
+Random sample of 100 items (fixed seed).
+
+| Arm | Paid calls | Estimate |
+|---|---|---|
+| A: combined | 100 | $0.3279 |
+| B: split, writing only | 78 | $0.0842 |
+| **Total** | 178 | **$0.4120** (suggested cap $0.62) |
+
+Output lengths in the estimate are guesses and no prompt-cache discount is assumed, so the combined arm may cost less in practice. B reuses stored Jev results. Ruff passed after formatting. (Correction: when this was written, the test run's output had not actually confirmed a pass. Rerun before the paid call: 164 passed, 1 skipped.) The new probe has no tests of its own, and its paid path has not run. **Waiting for approval.**
+
+## 19. Step 5: approved run and results
+Approved cap $0.62. **Spent $0.3767** (estimate $0.4120); 178 calls recorded.
+
+| 100 sample items | A: combined call | B: Jev scores, mini writes |
+|---|---|---|
+| Cost | $0.2951 | $0.0861 (includes Jev's share from the earlier run) |
+| Median time to a score | 1235 ms | 85 ms |
+| Mean time to score and text | 1246 ms | 1243 ms |
+
+- B is about 3.4x cheaper even though 78 of 100 items still needed writing. The likely main reason is size: A sent 317k input tokens (about 71% cached), B's writer 51k (none cached).
+- Time to finished text is no better on average. The writer alone has a median of about 1.45 s, so items that need text probably finish later than with A; the average is pulled down by items needing no writing.
+- Same score on 74 of 100. Largest difference: 14 items A called partial and Jev called a gap. Others: 4 strong to partial, 3 partial to unscored, 2 partial to strong, 2 unscored to strong, 1 gap to unscored (A to Jev).
+- The writer disputed Jev's score 0 times, so that flag should not be relied on as a safety net.
+
+### Text review
+40 randomly chosen items (33 with text in each arm), arms shuffled as X/Y, verdicts recorded before unblinding. A text was flagged if it claimed something the evidence did not support, or read as more positive than the evidence or its score justified.
+
+| | A: combined | B: split |
+|---|---|---|
+| Texts flagged | 10 of 33 | 6 of 33 |
+
+- Common problem in both: blurbs that oversell, e.g. "could ramp quickly" or "plausible ramp" for experience that is not shown. Worth a rule in whichever writing prompt is used.
+- Verdict: split text is comparable or better on this sample. The sample is too small to claim it is better.
+- Limits: one reviewer (Claude); blinding is partial because the writing styles differ and one output had appeared in the run log; evidence was checked against the whole mock profile, not each item's retrieved context; one mock profile. The two arms also use different writing instructions, and A's app prompt was not tuned for this comparison. Batched scoring paths were not tested.
+- Verdicts: `planning/results/split_scoring_review.md`.
+
+## 20. Commits
+- No real users yet, so the public view detail in this log is fine to commit as written. The fix is still open in `planning/critical-todos.md`.
+- Three commits were approved by the user in chat (match_score eval, split scoring probe, planning notes), but the commit command was blocked by a permission denial. **Nothing is committed yet.** Not retried.
+
+## 21. Decision: advocating from adjacent experience
+- Tailord is an experience repository and an advocate. Some reasonable stretch is wanted, as long as it is rooted in the user's history.
+- Real adjacent experience should be highlighted, including in partial matches. A reasonable inference from it is fine (e.g. Terraform experience suggests a foundation for picking up other infrastructure-as-code tools).
+- Proposed wording rules (not yet applied to any prompt): name the real experience; draw a connection a person could reasonably argue; never say or imply the user has done something they have not; with nothing adjacent, make no stretch. Scores stay as they are; the private rationale stays candid about what is missing.
+- This changes how to read section 19: some flagged texts (such as "could ramp quickly" claims) may be acceptable under this standard. The flags have not been re-judged, so the 10 vs 6 counts reflect the stricter standard.
+
+## 22. Commits: cause and workaround
+- Cause: the project's `.claude/settings.json` denies `git commit*`, `git push*` and `gh *` (this also explains the earlier denied command). The rule was left unchanged and no way around it was attempted.
+- Workaround agreed as the fallback: finished work is **staged**. Staged means ready to commit. `planning/pending-commits.md` lists how to split it into commits later.
+
+
+## 23. Model context for writing quality
+- Production is not expected to use anything weaker than GPT-5.4 for advocacy text or for applying the user's background to a job. `gpt-5.4-mini` showed limits at this in early development, so its writing quality here should be taken with a grain of salt.
+- Later: once the Jev refactor is done, review the platform's fidelity with production-grade models, possibly with better evaluation tools.
+
+## 24. Writer instructions updated (test probe only; no spend)
+- Applied the advocacy rules from section 21 to the split probe's writer. App prompts are unchanged.
+- Added a `rewrite` command that reruns only the writing call on the same 33 reviewed texts, keeping results separate per version of the instructions, so old and new can be compared.
+- Dry run: 33 calls, estimate **$0.0387** (suggested cap $0.06; the old writing on these items actually cost $0.0348). No new Jev spend. Lint and eval tests pass; the paid path of `rewrite` has not run. **Waiting for approval.**
+- Commit limit: leaving the project settings as they are; the user may allow `git commit` later.
+
+## 25. Writer rewrite: approved run and results
+Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 texts: 23 blurbs and 10 gap reasons. Not blind; one reviewer; `gpt-5.4-mini` only.
+
+- **Better:** related experience is used more consistently to argue a foundation (e.g. Python toward other languages, ETL toward reporting automation, payment integration work toward a payments team). No invented tools or employers noticed.
+- **Gaps:** all 10 have no blurb, so nothing was stretched there; their reasons are much like before.
+- **Problem: blurbs still say what is missing** (9 of 23, was 8 by a keyword count), often as "even though the evidence does not show...". That is internal wording in public text. Likely cause: the instruction said the blurb "need not" list gaps instead of forbidding it.
+- **Problem: formulaic.** 20 of 23 use "foundation" (was 2), likely echoing the instruction's wording. Average length rose from 46 to 52 words.
+- **Overstated:** `wwr-02:7` claims a background in end-to-end feature delivery (wording taken from the job post); `wwr-02:22` calls the user active in public code, which imported repositories do not show. `gh-08:13` stretches weakly toward distributed teamwork.
+- The writer again disputed no scores.
+- Proposed next edit: blurbs never mention missing experience or "the evidence" (that belongs in the rationale); vary the phrasing; do not borrow the job's wording as a claim about the user. **Not applied; waiting for approval of the edit and a rerun.**
+
+## 26. Decision: pause writing-prompt iteration
+- The proposed edit and rerun in section 25 are **not being done** (nothing changed, nothing spent). The user first approved them, then reasoned against iterating now; treated as on hold.
+- Why: the benchmarking is mainly to decide whether Jev can take over classification-type tasks. In earlier development, a stronger writer model had much less of the context bleed and invented detail seen with smaller ones. Don't lengthen prompts to fix problems not yet seen on production-grade models.
+- The advocacy rules already added to the test probe stay: they express product intent. App prompts are unchanged.
+- **Check on production-grade models before changing any prompt:**
+  - blurbs mentioning missing experience or "the evidence" (the probe's instructions only say the blurb "need not" list gaps, so this may persist);
+  - repeated wording such as "foundation" (possibly echoed from the instructions);
+  - claims borrowed from the job post, or not shown by the evidence;
+  - weak stretches from unrelated experience.
+- Also for that review: the match_score comparison used `gpt-5.4-mini` as the baseline. Jev has not been compared with a stronger model on scoring.
+
+## 27. job_bounds benchmark: built and dry run (nothing called)
+- `backend/evals/probes/job_bounds.py`: a separate probe, since finding a span does not fit the classification runner. Uses the 30 frozen mock pages and existing boundary labels. No new labels.
+- Approaches: the app's anchor prompt on `gpt-5.4-mini` and on `gpt-5.4` (what staging and production route this task to); Jev asking keep/drop per line (`jev-lines`); Jev picking the first and last line (`jev-edges`).
+- Scoring on non-blank lines against each label source: exact boundaries, real content lines lost (the costly error), junk lines kept, overlap. A keep-everything row shows the app's fallback.
+- Fixed before any results: `jev-lines` keeps the contiguous run with the strongest keep probabilities, because the labels are contiguous spans.
+- `jev-edges` only works up to 255 non-blank lines per page. These pages have at most 62; long real pages could exceed the limit.
+- New tests (including the Jev paid path with a fake client), lint and eval tests pass. The live paid path has not run; how Jev bills many questions in one request, and whether it limits their number, is unconfirmed.
+
+| Approach | Calls | Estimate |
+|---|---|---|
+| anchors, gpt-5.4-mini | 30 | $0.0321 |
+| anchors, gpt-5.4 | 30 | $0.1071 |
+| jev-lines (assumes worst-case billing) | 30 | $0.0618 |
+| jev-edges | 30 | $0.0038 |
+| **Total** | 120 | **$0.2049** (suggested cap $0.31; Jev part about $0.066) |
+
+**Waiting for approval.**
+
+## 28. job_bounds: approved run and results
+- Approved cap $0.31. **Spent $0.1300** (estimate $0.2049); Jev's part about $0.012, far below the worst-case estimate. All 120 calls recorded; `jev-lines` requests with many questions were accepted.
+- Details: `planning/results/job_bounds.md`.
+- Jev is about 7 to 10x faster and, per line, about 10x cheaper than `gpt-5.4` (first/last-line version about 37x cheaper).
+- No approach wins outright. The anchor approaches and `jev-edges` lost nothing below the kept text. `gpt-5.4`'s higher lost count is at the top of pages.
+- `jev-lines` as built cut real pay and role text because of the contiguous-span rule chosen here, not because of Jev's answers. Allowing gaps (a check chosen after the results) keeps that text and drops legal blocks inside the posting. Needs confirming on other pages, and an app change to support gaps.
+- This was the last of the main planned benchmarks. Next: decide how Jev goes into the app, then the public view fix.
+- Back at the dev machine: `planning/pending-commits.md` removed. Work is staged for the user to commit.
+
+## 29. Model call map
+- The match_score and job_bounds work was committed by the user.
+- Added `planning/llm-call-map.html` (static, self-contained): the 11 LLM tasks plus embeddings, and the flows that call them. Traced from the code, no model calls made. It is a snapshot and will not update itself. Not staged.
+- Added click-for-details panels to the call map: input and output examples, prompts, JSON schemas, task type and Jev split. Prompts and schemas are generated from the code. Scoring and boundary outputs are recorded from earlier mock-data runs; the rest are hand-written, labeled as such, and checked against the response models. No new model calls. The generator script is a temporary file, not in the repo.
+
+## 30. Decision: simple v1 for splitting requirement scoring
+- Jev decides the score (and other classifications) without selecting or ranking claims. A capable generative model gets the same context plus Jev's decision, writes text supporting it and cites its sources. It makes no scoring decision.
+- Why: easier to build, fewer moving parts, and it gives a baseline. Aligning the evidence behind the score with the sources in the text is deferred until that baseline exists.
+- General approach: use Jev in the most straightforward way, take classification and scoring away from generative models, establish a new baseline, then iterate. The claim-selection test proposed earlier is not being built now.
+
+## 31. v1 plan written; call map corrected
+- Plan: `planning/jev-v1-scoring-split.md`. Not started; four points need confirmation. No paid calls.
+- Found while planning: the Jev API key is missing from the infrastructure files and must be added before any task is routed to Jev.
+- Corrected the call map's scoring note: code already derives both flags from the semantic type for 7 of 8 types (first scoring run only).
+
+## 32. Plan clarifications
+- Corrected the plan: "strong and partial blurbs not counted in scoring" was wrong. Score counts, gap questions and the letter ignore `include_in_scoring`. Plan now says Jev decides a score or "not scored", with two code overrides.
+- Checked source names: user-facing labels are inconsistent today. Plan now proposes Resume, GitHub and Additional Context, with detailed stored values. Awaiting confirmation.
+
+## 33. Plan approved
+- Approved: both code overrides, keeping stored type and flags on rescore, code-written "not scored" explanations, and the three source names for tailorings, letters and exports (experience pages unchanged). Building has not started.
+- Plan, call map and log staged for the user to commit.
+
+## 34. Phases 0 and 1
+- Phase 0: Terraform and docs for the Jev key. Secrets and `terraform apply` are the user's step, and must happen before this reaches `main`.
+- Phase 1: two new tasks and routing, shared Jev prompts (eval fingerprints unchanged), writer prompt and checks, `job_chunks.classification` migration, `scoring_pipeline` setting (not used yet), unified source names.
+- Found: Notion export re-validates saved letters, so the old "Direct Input" value is still accepted and renamed.
+- Checks: ruff and bandit pass; 539 non-database tests passed, 1 skipped; offline eval gate 10/13 (passes 70%); frontend type check, lint (1 warning in an untouched file), 28 tests and build pass.
+- Not run: database integration tests and the migration against a database (Docker not running), Terraform and Checkov (not installed), pip-audit, npm audit. No paid calls.
