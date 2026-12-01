@@ -19,8 +19,9 @@ COPY --from=ghcr.io/astral-sh/uv:latest /uv /uvx /bin/
 WORKDIR /app
 
 # ---------- Install Python dependencies ----------
-# uv will automatically download the Python version required by pyproject.toml
-COPY pyproject.toml uv.lock ./
+# .python-version pins the interpreter uv downloads. Without it, uv takes the newest release that
+# satisfies requires-python, which locked packages may not have wheels for yet.
+COPY pyproject.toml uv.lock .python-version ./
 RUN uv sync --frozen --no-dev
 
 # ---------- Install Playwright browsers ----------
