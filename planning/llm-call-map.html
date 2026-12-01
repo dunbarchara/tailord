@@ -1277,71 +1277,71 @@ JOB POSTING:
   &quot;title&quot;: &quot;ExtractedJob&quot;,
   &quot;type&quot;: &quot;object&quot;
 }</pre></details><h4>Jev vs generative split</h4><p>No split identified: extraction. Sorting requirements into required or preferred is a classification, but it happens inside the extraction.</p></template><template id="d-bounds"><div class="dhead k-decide"><span class="num">7</span><h3>Posting boundaries</h3><code>job_bounds</code></div><dl class="facts tested"><dt>Task type (defined today)</dt><dd>Generative</dd><dt>Models</dt><dd>gpt-5.4 (staging/production registry), gpt-5.4-mini (local default)</dd><dt>Response format</dt><dd>json_object: the API is asked for a JSON object. The schema is not sent; the prompt describes the shape and the app validates the reply.</dd><dt>Retries</dt><dd>2 attempts; on failure the whole page is kept</dd><dt>Jev split</dt><dd>Tested: Jev could replace the whole call (no text to write)</dd></dl><h4>Input example</h4><p class="srcline"><span class="src ill">Mock input, rendered with the app's template</span> Mock posting “ashby-02”, shown with line numbers. The app's prompt receives it without them.</p><details><summary>Page markdown</summary><pre>1| Product Designer @ Linearo
-   2| 
+   2|
    3| * [![Linearo]()](https://www.linearo.com/)
-   4| 
+   4|
    5| # Product Designer
-   6| 
+   6|
    7| ## Location
-   8| 
+   8|
    9| Remote (EU and US time zones)
-  10| 
+  10|
   11| ## Employment Type
-  12| 
+  12|
   13| Full time
-  14| 
+  14|
   15| ## Location Type
-  16| 
+  16|
   17| Hybrid
-  18| 
+  18|
   19| ## Department
-  20| 
+  20|
   21| Design
-  22| 
+  22|
   23| # About Linearo
-  24| 
+  24|
   25| Linearo is the issue tracker built for modern product teams. We&#x27;re a remote team of 60 that believes in building software with care. Our customers love our speed and focus, and we want to keep raising the bar.
-  26| 
+  26|
   27| ## The role
-  28| 
+  28|
   29| We&#x27;re hiring a Product Designer to own the experience of core workflows used daily by hundreds of thousands of people. You&#x27;ll work in a small cross-functional team with engineers and a product manager, from the first sketch to the shipped pixel.
-  30| 
+  30|
   31| ## What you&#x27;ll do
-  32| 
+  32|
   33| * Design complete features end to end: research, flows, interaction details and visual design.
-  34| 
+  34|
   35| * Prototype in code or in Figma to test ideas quickly with real users.
-  36| 
+  36|
   37| * Contribute to our design system, and evolve its components as the product grows.
-  38| 
+  38|
   39| * Partner with engineering to craft details such as motion, keyboard shortcuts and empty states.
-  40| 
+  40|
   41| * Present your work clearly and incorporate critique from the whole company.
-  42| 
+  42|
   43| ## About you
-  44| 
+  44|
   45| * 5+ years of product design experience, with a portfolio of shipped work on complex software.
-  46| 
+  46|
   47| * Strong systems thinking, with an eye for hierarchy, typography and interaction.
-  48| 
+  48|
   49| * Experience working closely with engineers and shipping iteratively.
-  50| 
+  50|
   51| * Comfortable with Figma and with learning new tools.
-  52| 
+  52|
   53| ## Bonus
-  54| 
+  54|
   55| * Experience designing for developers or other expert users.
-  56| 
+  56|
   57| * You can code in HTML, CSS or React.
-  58| 
+  58|
   59| ## Compensation
-  60| 
+  60|
   61| $150,000 - $190,000 depending on experience, plus equity. We hire globally and adjust ranges by region.
-  62| 
+  62|
   63| ## Benefits
-  64| 
+  64|
   65| Four-day-ish weeks in summer, a home-office budget, annual team retreats, and the best keyboard we can find.
-  66| 
+  66|
   67| Linearo is an equal opportunity employer. We encourage candidates from all backgrounds to apply.</pre></details><p>Labeled answer: keep lines <b>5 to 65</b>.</p><h4>Generative (the app&#x27;s approach): returns text anchors</h4><p class="srcline"><span class="src rec">Recorded model output</span> gpt-5.4, 1063 ms; code then keeps lines 5 to 65</p><pre>{
   &quot;end_anchor&quot;: &quot;annual team retreats, and the best keyboard we can find.&quot;,
   &quot;start_anchor&quot;: &quot;# Product Designer\n\n## Location\n\nRemote (EU and US time zones)&quot;
