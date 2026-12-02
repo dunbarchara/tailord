@@ -309,8 +309,14 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
   One question about rescoring company descriptions is open there.
 - Debug view shows the prompts of whichever pipeline scored the tailoring. Dashboard cost
   queries now price Jev.
-- Phase 3's fake-model tests were written alongside. Still open in phase 3: gap analysis on
-  split results.
+- Phase 3's fake-model tests were written alongside.
 - `make check-backend` (735 passed, 1 skipped, including database tests) and
   `make check-frontend` passed. Eval fingerprints unchanged.
 - No paid model calls. The three-question Jev request has not been tried against the real API.
+
+## 37. Phase 3: tests
+- Added the gap analysis test on split results: nine kinds of requirement go through the real
+  rules and the real gap analysis. Only shown gaps and partials get questions; company
+  introductions, scored pay, location and hidden items do not.
+- Broke the rules on purpose to confirm the tests catch it, then restored them.
+- `make check-backend`: 736 passed, 1 skipped. No paid calls.

@@ -40,6 +40,7 @@ class FakeJev:
     def __init__(self, choices=None, error=None, delay=0):
         self.choices = {"match_score": "2", "semantic_type": "job_requirement", "show": "show"}
         self.choices.update(choices or {})
+        self.per_requirement: dict[str, dict] = {}  # requirement text -> its own choices
         self.error = error
         self.delay = delay
         self.calls: list[SimpleNamespace] = []
@@ -49,10 +50,14 @@ class FakeJev:
         time.sleep(self.delay)
         if self.error:
             raise self.error
+        choices = dict(self.choices)
+        for requirement, own in self.per_requirement.items():
+            if requirement in state:
+                choices |= own
         answers = {
             name: SimpleNamespace(
-                choice=self.choices[name],
-                model_dump=lambda exclude, name=name: {"choice": self.choices[name]},
+                choice=choices[name],
+                model_dump=lambda exclude, name=name: {"choice": choices[name]},
             )
             for name in questions
         }
@@ -70,12 +75,15 @@ class FakeWriter:
 
     def __init__(self, *replies):
         self.replies = list(replies) or [GOOD_WRITING]
+        self.automatic = not replies  # then a gap gets a gap's text, anything else a match's
         self.prompts: list[str] = []
 
     def __call__(self, client, model, messages, response_model, *args, **kwargs):
         assert response_model is RequirementWriting
         self.prompts.append(messages[1]["content"])
         reply = self.replies[min(len(self.prompts), len(self.replies)) - 1]
+        if self.automatic and "Score: gap" in messages[1]["content"]:
+            reply = GAP_WRITING
         if isinstance(reply, Exception):
             raise reply
         return reply
@@ -486,3 +494,72 @@ def test_combined_rescore_clears_the_split_record(models, monkeypatch):
     assert (chunk.match_score, chunk.classification) == (0, None)
     assert (chunk.semantic_type, chunk.should_render) == ("job_requirement", False)
     assert models.jev.calls == []
+
+
+# ---------------------------------------------------------------------------
+# Gap analysis on split results
+# ---------------------------------------------------------------------------
+
+
+def test_gap_analysis_asks_only_about_gaps_and_partials_that_are_shown(models):
+    """Jev scores a mixed posting; the gap analysis then runs on exactly what was saved."""
+    from app.schemas.gaps import GapQuestion
+    from app.services.gap_analyzer import run_gap_analysis
+
+    # requirement -> (Jev's answers, expected to be asked about as "gap" / "partial" / None)
+    postings = {
+        "Strong Python": ({"match_score": "2"}, None),
+        "Partial Kubernetes": ({"match_score": "1"}, "partial"),
+        "Missing Terraform": ({"match_score": "0"}, "gap"),
+        "Role intro, no match": ({"match_score": "0", "semantic_type": "role_description"}, "gap"),
+        "Company intro, no match": (
+            {"match_score": "0", "semantic_type": "company_description"},
+            None,
+        ),
+        "Pay range, scored": ({"match_score": "2", "semantic_type": "compensation"}, None),
+        "Office location": ({"match_score": "0", "semantic_type": "location"}, None),
+        "Sign up for alerts": (
+            {"match_score": "0", "semantic_type": "other", "show": "hide"},
+            None,
+        ),
+        "Misc, still shown": (
+            {"match_score": "0", "semantic_type": "other", "show": "show"},
+            "gap",
+        ),
+    }
+    models.jev.per_requirement = {name: own for name, (own, _) in postings.items()}
+    saved = _enrich([_posting_chunk(i, name) for i, name in enumerate(postings)])
+    for chunk in saved:
+        chunk.id = chunk.content  # a stand-in for the generated id
+
+    tailoring = MagicMock()
+    db = MagicMock()
+    db.query.return_value.filter.return_value.first.return_value = tailoring
+    db.query.return_value.filter.return_value.all.return_value = saved
+    asked: list[str] = []
+
+    def question(client, model, messages, **kwargs):
+        asked.append(messages[1]["content"])
+        return GapQuestion(question_for_candidate="Q?", context="ctx")
+
+    with (
+        patch("app.clients.database.SessionLocal", return_value=db),
+        patch("app.services.gap_analyzer.llm_parse_with_retry", side_effect=question),
+        patch("app.services.gap_analyzer.resolve_llm", return_value=MagicMock()),
+        patch("app.services.gap_analyzer.sources_to_profile_dict", return_value={"resume": {}}),
+        patch("app.services.gap_analyzer.format_sourced_profile", return_value="profile"),
+    ):
+        run_gap_analysis("tailoring-id")
+
+    result = tailoring.gap_analysis
+    expected = {
+        kind: [n for n, (_, k) in postings.items() if k == kind] for kind in ("gap", "partial")
+    }
+    assert [g["job_requirement"] for g in result["gaps"]] == expected["gap"]
+    assert [g["job_requirement"] for g in result["partials"]] == expected["partial"]
+    assert len(asked) == len(expected["gap"]) + len(expected["partial"])
+    # Counts follow the stored scores: the scored pay range was set to not scored by the rules.
+    assert result["sourced_claim_count"] == 2  # strong Python and partial Kubernetes
+    assert result["unsourced_claim_count"] == len(expected["gap"])
+    # The question is written from the stored explanation.
+    assert any("No evidence of it was found." in prompt for prompt in asked)

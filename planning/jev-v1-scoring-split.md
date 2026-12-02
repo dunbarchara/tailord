@@ -1,6 +1,6 @@
 # Jev v1: split requirement scoring
 
-Status: **in progress.** Written and approved 2026-11-30. Phases 0–2 are done; `split` is off by
+Status: **in progress.** Written and approved 2026-11-30. Phases 0–3 are done; `split` is off by
 default and has made no real model calls through the app.
 
 ## Goal
@@ -136,9 +136,11 @@ Details settled while building:
 ### 3. Tests (no paid calls)
 - [x] Fake Jev and writer: every table row, forced scoring, rescore keeping user flags, missing
       type, source checks, each failure, timeout and content filter. (Written with phase 2.)
+      Checked by breaking the rules on purpose: the tests fail.
 - [x] The `combined` path behaves as before, except flag handling on rescore, which changes for
       both paths. Existing tests pass; one was updated for that change.
-- [ ] Gap analysis still picks the right gaps and partials from split results.
+- [x] Gap analysis still picks the right gaps and partials from split results: a test scores a
+      mixed posting with a fake Jev, then runs the real gap analysis on the saved chunks.
 - [x] `make check-backend`.
 
 ### 4. Comparison (paid: estimate and approval first)
