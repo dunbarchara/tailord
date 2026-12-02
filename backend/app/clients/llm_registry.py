@@ -460,6 +460,22 @@ _GENERATION_MODEL_KEYS: dict[str, TaskName] = {
 }
 
 
+# In the `split` scoring pipeline these replace "chunk_matching".
+_SPLIT_SCORING_MODEL_KEYS: dict[str, TaskName] = {
+    "requirement_classification": TaskName.REQUIREMENT_CLASSIFICATION,
+    "requirement_writing": TaskName.REQUIREMENT_WRITING,
+}
+
+
+def active_scoring_pipeline() -> str:
+    """The pipeline a scoring run uses now. "split" exists for vector matching only."""
+    return settings.scoring_pipeline if settings.matching_mode == "vector" else "combined"
+
+
 def generation_models() -> dict[str, str]:
     """Model id per task for a tailoring generation run (stored on Tailoring.models)."""
-    return {key: resolve_spec(task).model for key, task in _GENERATION_MODEL_KEYS.items()}
+    keys = dict(_GENERATION_MODEL_KEYS)
+    if active_scoring_pipeline() == "split":
+        del keys["chunk_matching"]
+        keys |= _SPLIT_SCORING_MODEL_KEYS
+    return {key: resolve_spec(task).model for key, task in keys.items()}

@@ -1,7 +1,11 @@
-"""Checks on the writer's reply in the `split` scoring pipeline."""
+"""The writing call in the `split` scoring pipeline, and the checks on its reply."""
 
 from collections.abc import Callable, Collection
 
+from app.clients.llm_client import resolve_llm
+from app.core.llm_tasks import TaskName
+from app.core.llm_utils import llm_parse_with_retry
+from app.prompts import requirement_writing as prompt
 from app.schemas.matching import RequirementWriting
 
 
@@ -35,3 +39,38 @@ def writing_validator(
             )
 
     return validate
+
+
+def write_requirement(
+    *,
+    candidate_header: str,
+    job_requirement: str,
+    labeled_context: str,
+    semantic_type: str,
+    score: int,
+    available_sources: Collection[str],
+) -> RequirementWriting:
+    """Write the text that supports a decision already made (score 0, 1 or 2)."""
+    validate = writing_validator(score, available_sources)
+    llm = resolve_llm(TaskName.REQUIREMENT_WRITING)
+    return llm_parse_with_retry(
+        llm.client,
+        model=llm.model,
+        messages=[
+            {"role": "system", "content": prompt.SYSTEM},
+            {
+                "role": "user",
+                "content": prompt.USER_TEMPLATE.format(
+                    candidate_header=candidate_header,
+                    job_requirement=job_requirement,
+                    labeled_context=labeled_context,
+                    semantic_type=semantic_type,
+                    score_name=prompt.SCORE_NAMES[score],
+                ),
+            },
+        ],
+        response_model=RequirementWriting,
+        temperature=prompt.TEMPERATURE,
+        validate_fn=validate,
+        prompt_name=prompt.PROMPT_NAME,
+    )

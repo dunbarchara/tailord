@@ -317,7 +317,8 @@ class Tailoring(Base):
     generation_telemetry: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # Notion export JSONB. Keys: container_page_id, page_id, page_url, posting_page_id, posting_page_url.
     notion_export: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
-    # Model id used per pipeline task. Keys: letter, job_extraction, job_bounds, chunk_matching.
+    # Model id used per pipeline task. Keys: letter, job_extraction, job_bounds, then
+    # chunk_matching, or requirement_classification + requirement_writing (split scoring).
     models: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # Resume draft JSONB. Populated by POST /tailorings/{id}/resume/generate.
     # Shape: ResumeDraft — sections, skills_claim_ids, education_group_ids, contact_override, warnings.
@@ -658,7 +659,8 @@ class JobChunk(Base):
     include_in_scoring: Mapped[bool] = mapped_column(
         Boolean, nullable=False, default=True, server_default="true"
     )
-    # semantic_type: set at initial extraction; never updated on refresh.
+    # semantic_type: set at first scoring; a rescore only fills it in if split scoring finds
+    # none.
     # Values: job_requirement | role_description | company_description | compensation |
     #         location | application_info | legal | other
     semantic_type: Mapped[str | None] = mapped_column(String(30), nullable=True)
@@ -671,7 +673,8 @@ class JobChunk(Base):
     )
     scored_content: Mapped[str | None] = mapped_column(Text, nullable=True)
     # How the last score was decided, for later analysis: {pipeline, model, answers (with
-    # probabilities), scored_at}. Written by the `split` scoring pipeline only.
+    # probabilities), forced, scored_at}, or {pipeline, pending_first_scoring} if the first
+    # scoring did not finish. Written by the `split` scoring pipeline only.
     classification: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # Populated by experience_embedder.py after job chunk extraction.
     embedding = mapped_column(Vector(1536), nullable=True)

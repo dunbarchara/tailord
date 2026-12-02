@@ -1,5 +1,7 @@
 """Integration tests for tailoring CRUD, sharing, and public access."""
 
+import pytest
+
 from tests.conftest import (
     API_HEADERS,
     AUTH_HEADERS,
@@ -374,6 +376,43 @@ def test_get_debug_info_reconstructed_without_snapshot(client, approved_user, db
     data = response.json()
     assert data["profile_snapshot_source"] == "reconstructed"
     assert "chunk_matching_system_prompt" in data
+
+
+@pytest.mark.parametrize(
+    "classification,pipeline",
+    [(None, "combined"), ({"pipeline": "split", "model": "jev-test"}, "split")],
+)
+def test_get_debug_info_shows_the_prompts_that_scored(
+    client, approved_user, db, classification, pipeline
+):
+    job = make_job(db, approved_user)
+    tailoring = make_tailoring(db, approved_user, job, profile_snapshot="Snapshot text")
+    make_chunk(db, job, match_score=2, classification=classification)
+
+    data = client.get(f"/tailorings/{tailoring.id}/debug-info", headers=AUTH_HEADERS).json()
+
+    assert data["scoring_pipeline"] == pipeline
+    split = pipeline == "split"
+    assert (data["chunk_matching_system_prompt"] is None) == split
+    assert (data["sample_chunk_user_message"] is None) == split
+    assert (data["requirement_writing_system_prompt"] is None) != split
+    assert (data["requirement_classification_questions"] is None) != split
+
+
+def test_rescore_of_an_unscored_requirement_also_shows_it(client, approved_user, db, monkeypatch):
+    job = make_job(db, approved_user)
+    tailoring = make_tailoring(db, approved_user, job)
+    make_experience(db, approved_user)
+    chunk = make_chunk(db, job, include_in_scoring=False, should_render=False)
+    monkeypatch.setattr("app.api.tailorings.re_enrich_single_chunk", lambda *a, **k: None)
+
+    response = client.post(
+        f"/tailorings/{tailoring.id}/chunks/{chunk.id}/rescore", headers=AUTH_HEADERS
+    )
+
+    assert response.status_code == 200
+    assert response.json()["include_in_scoring"] is True
+    assert response.json()["should_render"] is True
 
 
 def test_get_debug_info_not_found(client, approved_user, db):

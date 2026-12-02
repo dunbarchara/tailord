@@ -1,6 +1,7 @@
 # Jev v1: split requirement scoring
 
-Status: **in progress.** Written and approved 2026-11-30; phases 0 and 1 worked on the same day.
+Status: **in progress.** Written and approved 2026-11-30. Phases 0–2 are done; `split` is off by
+default and has made no real model calls through the app.
 
 ## Goal
 Jev classifies and scores each job requirement. A generative model gets the same context plus
@@ -104,7 +105,8 @@ then merge. Terraform reads the secrets, so it fails if they do not exist yet.
 - [x] Documented in `BOOTSTRAP.md` and the root README (there is no `.env.example` file).
 - [x] Checked CI by reading it: tests use the test registry; the eval workflows do not run the
       startup validation and resolve only the scoring model, so they need no Jev key.
-- [ ] Create both secrets, review `terraform plan`, apply.
+- [x] Created both secrets, reviewed `terraform plan` and applied; both backends were healthy.
+      Phases 0 and 1 were later deployed to production.
 - [ ] Confirm Jev credit and rate limits are enough (about $5 of credit was available when
       testing began).
 
@@ -114,24 +116,30 @@ then merge. Terraform reads the secrets, so it fails if they do not exist yet.
 - [x] Shared prompt module for Jev (`app/prompts/requirement_classification.py`); saved eval
       results still match all 478 items per model and task checked. Writer prompt, response
       model and validation. The "show?" question and forced-score note are new, untested text.
-- [~] Migration and setting: written; the migration's SQL was generated offline but not run
-      against a database (Docker was not running). Database integration tests not run.
+- [x] Migration and setting. Later run in local development and by the production deploy.
 - [x] Unified source names. This also renames "Direct Input" in the letter prompt and the
       profile text given to models; old saved letters still validate and display the new name.
       Old letters shown from stored markdown, without structured content, keep the old text.
 
 ### 2. Split path
-- [ ] Classification, rules and writing as small functions; rules covered row by row by tests.
-- [ ] Use it from all four scoring paths behind the setting.
-- [ ] Logging, model ids and debug panel.
+- [x] Classification, rules and writing as small functions; rules covered row by row by tests.
+- [x] Used from all four scoring paths behind the setting.
+- [x] Logging (including Jev pricing in the dashboard cost queries), model ids and debug panel.
+
+Details settled while building:
+- A first scoring that fails or times out stores no type and a "pending" note, so the retry
+  still applies the first-scoring rules. A content-filter block is not retried.
+- Rescoring no longer sets `should_render` in either pipeline. The single-requirement rescore
+  now shows a requirement when it first marks it as scored.
+- A forced score is always treated as a rescore: no rule removes the score or hides the item.
 
 ### 3. Tests (no paid calls)
-- [ ] Fake Jev and writer: every table row, forced scoring, rescore keeping user flags, missing
-      type, source checks, each failure, timeout and content filter.
-- [ ] The `combined` path behaves as before, except flag handling on rescore, which changes for
-      both paths.
+- [x] Fake Jev and writer: every table row, forced scoring, rescore keeping user flags, missing
+      type, source checks, each failure, timeout and content filter. (Written with phase 2.)
+- [x] The `combined` path behaves as before, except flag handling on rescore, which changes for
+      both paths. Existing tests pass; one was updated for that change.
 - [ ] Gap analysis still picks the right gaps and partials from split results.
-- [ ] `make check-backend`.
+- [x] `make check-backend`.
 
 ### 4. Comparison (paid: estimate and approval first)
 - [ ] Add a harness run that uses the **app's** split and combined functions on the frozen mock
@@ -160,6 +168,11 @@ path's rescore uses the same stored fields.
 3. Code writes the "not scored" explanation.
 4. Resume, GitHub and Additional Context for tailorings, letters and exports; detailed values stay
    stored; experience-management pages are unchanged.
+
+## Open question
+Overrides apply to the first scoring only, so a refresh can turn a company description that
+scored strong or partial into a gap, against the rule that a company introduction is never a gap.
+Proposed: keep that one override on unforced rescores too. Not built.
 
 ## Known issues to carry into the baseline
 - Role introductions that Jev scores 0 still show as gaps (`role_description` is always counted).

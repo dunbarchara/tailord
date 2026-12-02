@@ -1968,6 +1968,7 @@ def rescore_chunk(
     changed = False
     if not chunk.include_in_scoring:
         chunk.include_in_scoring = True
+        chunk.should_render = True  # asking to score a requirement also shows it
         changed = True
     if chunk.excluded_reason is not None:
         chunk.excluded_reason = None
@@ -2015,7 +2016,9 @@ def get_tailoring_debug_info(
     db: Session = Depends(get_db),
 ):
     from app.prompts import chunk_matching as chunk_prompt
+    from app.prompts import requirement_writing as writing_prompt
     from app.prompts import tailoring as tailoring_prompt
+    from app.services.requirement_scorer import build_questions
 
     tailoring = (
         db.query(Tailoring)
@@ -2057,10 +2060,21 @@ def get_tailoring_debug_info(
             c.match_rationale and c.match_rationale.startswith("[vector") for c in scored_chunks
         )
 
+    # Which pipeline scored these chunks, from what each one stored. A rescore under another
+    # setting can leave a mix. Only combined scoring uses the chunk matching prompt.
+    split_chunks = [c for c in scored_chunks if (c.classification or {}).get("pipeline") == "split"]
+    combined_chunks = [
+        c for c in scored_chunks if c not in split_chunks and c.match_score in (0, 1, 2)
+    ]
+    if not split_chunks:
+        scoring_pipeline = "combined"
+    else:
+        scoring_pipeline = "mixed" if combined_chunks else "split"
+
     if used_vector and scored_chunks:
         from app.services.chunk_matcher import _build_candidate_header
 
-        first = scored_chunks[0]
+        first = (combined_chunks or scored_chunks)[0]
         # Extract candidate_name from profile_snapshot or user record
         _cname = user.candidate_name
         candidate_header = _build_candidate_header(
@@ -2106,9 +2120,18 @@ def get_tailoring_debug_info(
         "formatted_profile": formatted_profile,
         "profile_snapshot_source": profile_snapshot_source,
         "matching_mode": matching_mode,
+        "scoring_pipeline": scoring_pipeline,
         "job_extraction_system_prompt": prompt_job_extraction.SYSTEM,
-        "chunk_matching_system_prompt": chunk_prompt.SYSTEM,
-        "sample_chunk_user_message": sample_user_message,
+        "chunk_matching_system_prompt": None
+        if scoring_pipeline == "split"
+        else chunk_prompt.SYSTEM,
+        "sample_chunk_user_message": None if scoring_pipeline == "split" else sample_user_message,
+        "requirement_classification_questions": None
+        if scoring_pipeline == "combined"
+        else build_questions(forced=False, ask_type=True, ask_show=True),
+        "requirement_writing_system_prompt": None
+        if scoring_pipeline == "combined"
+        else writing_prompt.SYSTEM,
         "tailoring_system_prompt": tailoring_prompt.SYSTEM
         if hasattr(tailoring_prompt, "SYSTEM")
         else None,

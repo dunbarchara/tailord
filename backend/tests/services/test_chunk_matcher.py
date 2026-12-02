@@ -221,6 +221,7 @@ def test_re_enrich_updates_chunk_fields_in_place():
     mock_chunk.section = "Requirements"
     mock_chunk.chunk_type = "bullet"
     mock_chunk.content = "Python experience"
+    mock_chunk.should_render = False  # hidden by the user
 
     mock_db = MagicMock()
     mock_db.get.return_value = mock_chunk
@@ -250,7 +251,7 @@ def test_re_enrich_updates_chunk_fields_in_place():
     assert mock_chunk.match_rationale == "Strong Python"
     assert mock_chunk.advocacy_blurb == "Expert Python engineer"
     assert mock_chunk.experience_sources == ["resume"]
-    assert mock_chunk.should_render is True
+    assert mock_chunk.should_render is False  # a rescore keeps the stored flag
     mock_db.commit.assert_called_once()
 
 

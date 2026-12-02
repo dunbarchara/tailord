@@ -71,7 +71,7 @@ class Settings(BaseSettings):
     matching_mode: str = "vector"
     # scoring_pipeline: how one requirement is scored in vector mode (llm mode is always
     # "combined"). "combined" = one generative call decides and writes; "split" = Jev decides,
-    # then a generative model writes. Not used yet: the split path is still being built.
+    # then a generative model writes. "split" has not been compared on the app yet.
     scoring_pipeline: Literal["combined", "split"] = "combined"
     vector_top_k: int = 8
     chunk_scorer_concurrency: int = 8

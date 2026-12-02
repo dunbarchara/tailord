@@ -29,6 +29,15 @@ class ChunkMatchBatch(BaseModel):
     results: list[ChunkMatchResult] = []
 
 
+class SplitMatchResult(ChunkMatchResult):
+    """A `split` pipeline result. Built by code, never parsed from a model reply (which is why
+    these fields are not on ChunkMatchResult). Its score and flags are final."""
+
+    sets_type: bool  # store semantic_type: it was classified in this run
+    sets_flags: bool  # store include_in_scoring and should_render: first scoring only
+    classification: dict
+
+
 class RequirementWriting(BaseModel):
     """Writer output in the `split` pipeline. The score and type are decided elsewhere."""
 

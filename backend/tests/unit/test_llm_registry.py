@@ -516,6 +516,20 @@ class TestGenerationModels:
             "chunk_matching": "mini-deploy",
         }
 
+    @pytest.mark.parametrize("matching_mode,split", [("vector", True), ("llm", False)])
+    def test_split_scoring_records_both_of_its_models(
+        self, use_config, monkeypatch, matching_mode, split
+    ):
+        use_config()
+        monkeypatch.setattr(settings, "scoring_pipeline", "split")
+        monkeypatch.setattr(settings, "matching_mode", matching_mode)
+
+        models = llm_registry.generation_models()
+
+        assert ("chunk_matching" in models) != split  # llm mode is always combined
+        assert models.get("requirement_classification") == ("jev-test" if split else None)
+        assert models.get("requirement_writing") == ("mini-deploy" if split else None)
+
     def test_reflects_per_task_routing(self, use_config):
         use_config(tasks={"letter_generation": "big", "chunk_matching": "other"})
         models = llm_registry.generation_models()

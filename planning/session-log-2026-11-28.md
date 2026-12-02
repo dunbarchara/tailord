@@ -293,3 +293,24 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
 - Found: Notion export re-validates saved letters, so the old "Direct Input" value is still accepted and renamed.
 - Checks: ruff and bandit pass; 539 non-database tests passed, 1 skipped; offline eval gate 10/13 (passes 70%); frontend type check, lint (1 warning in an untouched file), 28 tests and build pass.
 - Not run: database integration tests and the migration against a database (Docker not running), Terraform and Checkov (not installed), pip-audit, npm audit. No paid calls.
+
+## 35. Azure apply, deploy and Docker build fix
+- Terraform apply added the Jev key to both backends. The apply leaves traffic on the old
+  revision (Terraform ignores later traffic changes); the deploy workflow does the promotion.
+- The first deploy failed building the backend image: the Dockerfile did not copy
+  `.python-version`, so uv chose Python 3.15, which a locked dependency has no wheel for.
+  Fixed by copying the file. The production deploy then succeeded.
+
+## 36. Phase 2: split scoring path
+- Added `requirement_rules.py` (code rules) and `requirement_scorer.py` (Jev call, rules,
+  writer). All four scoring paths reach it through the existing vector scoring function.
+  `scoring_pipeline` still defaults to `combined`.
+- Decisions made while building are listed under phase 2 in `jev-v1-scoring-split.md`.
+  One question about rescoring company descriptions is open there.
+- Debug view shows the prompts of whichever pipeline scored the tailoring. Dashboard cost
+  queries now price Jev.
+- Phase 3's fake-model tests were written alongside. Still open in phase 3: gap analysis on
+  split results.
+- `make check-backend` (735 passed, 1 skipped, including database tests) and
+  `make check-frontend` passed. Eval fingerprints unchanged.
+- No paid model calls. The three-question Jev request has not been tried against the real API.
