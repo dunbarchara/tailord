@@ -320,3 +320,12 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
   introductions, scored pay, location and hidden items do not.
 - Broke the rules on purpose to confirm the tests catch it, then restored them.
 - `make check-backend`: 736 passed, 1 skipped. No paid calls.
+
+## 38. Phase 4: comparison harness
+- A rescore that is not forced now keeps a company introduction from becoming a gap.
+- Moved the part of scoring that follows retrieval into one function (`score_with_claims`),
+  used by the app and by the new comparison harness, so the comparison runs the app's own code.
+- Harness: `evals/probes/pipelines.py`. Dry-run estimates, from the frozen mock postings with
+  `gpt-5.4`: 10-item trial about $0.15; 200-item sample (every requirement of the types the rules
+  act on, plus a random share of the rest) about $2.76; all 478 about $7.21. Jev is about $0.02
+  of the sample figure. No paid calls made yet.

@@ -4,7 +4,7 @@ from collections.abc import Callable, Collection
 
 from app.clients.llm_client import resolve_llm
 from app.core.llm_tasks import TaskName
-from app.core.llm_utils import llm_parse_with_retry
+from app.core.llm_utils import LLMCallStats, llm_parse_with_retry
 from app.prompts import requirement_writing as prompt
 from app.schemas.matching import RequirementWriting
 
@@ -49,6 +49,7 @@ def write_requirement(
     semantic_type: str,
     score: int,
     available_sources: Collection[str],
+    stats_sink: list[LLMCallStats] | None = None,
 ) -> RequirementWriting:
     """Write the text that supports a decision already made (score 0, 1 or 2)."""
     validate = writing_validator(score, available_sources)
@@ -73,4 +74,5 @@ def write_requirement(
         temperature=prompt.TEMPERATURE,
         validate_fn=validate,
         prompt_name=prompt.PROMPT_NAME,
+        stats_sink=stats_sink,
     )

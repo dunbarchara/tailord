@@ -1,7 +1,8 @@
 """Code rules applied to a requirement's semantic type. No model calls.
 
 Both scoring pipelines use SEMANTIC_TYPE_RULES. The rest belongs to `split`, where Jev decides
-a score or "not scored" and these rules are the only place code overrides that decision.
+a score or "not scored" and these rules are the only place code overrides that decision. A
+forced score is never overridden: the user asked for it.
 """
 
 from dataclasses import dataclass
@@ -46,6 +47,12 @@ class FirstScoring:
     score: int  # -1, 0, 1 or 2
     include_in_scoring: bool
     should_render: bool
+
+
+def apply_rescore_rules(score: int, semantic_type: str | None) -> int:
+    """The stored score for a rescore that is not forced. The flags stay as they are, so only
+    the rule that keeps a company introduction from becoming a gap applies."""
+    return -1 if semantic_type == "company_description" and score == 0 else score
 
 
 def apply_first_scoring_rules(score: int, semantic_type: str, show: bool) -> FirstScoring:

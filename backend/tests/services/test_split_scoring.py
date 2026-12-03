@@ -211,15 +211,26 @@ def test_forced_score_cannot_be_declined_or_hidden(models):
     assert len(models.writer.prompts) == 1
 
 
-def test_rescore_asks_only_for_the_score_and_applies_no_rule(models):
+def test_rescore_asks_only_for_the_score_and_keeps_the_stored_type(models):
     models.jev.choices["match_score"] = "0"
     models.writer = FakeWriter(GAP_WRITING)
 
-    result = _score(first_scoring=False, stored_type="company_description")
+    result = _score(first_scoring=False, stored_type="role_description")
 
     assert list(models.jev.calls[0].questions) == ["match_score"]
-    assert (result.score, result.semantic_type) == (0, "company_description")
+    assert (result.score, result.semantic_type) == (0, "role_description")
     assert not result.sets_type and not result.sets_flags
+
+
+@pytest.mark.parametrize("forced,expected", [(False, -1), (True, 0)])
+def test_rescore_does_not_turn_a_company_introduction_into_a_gap(models, forced, expected):
+    models.jev.choices["match_score"] = "0"
+    models.writer = FakeWriter(GAP_WRITING)
+
+    result = _score(first_scoring=False, stored_type="company_description", force_score=forced)
+
+    assert result.score == expected
+    assert (models.writer.prompts == []) == (expected == -1)
 
 
 def test_an_answer_outside_the_options_is_a_failure(models):

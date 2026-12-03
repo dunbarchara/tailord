@@ -23,7 +23,7 @@ from app.services.job_bounds_detector import (
 )
 from app.services.profile_formatter import format_sourced_profile
 from app.services.requirement_rules import SEMANTIC_TYPE_RULES
-from app.services.requirement_scorer import score_requirement_split
+from app.services.requirement_scorer import ScoringStats, score_requirement_split
 
 logger = structlog.get_logger(__name__)
 
@@ -533,27 +533,66 @@ def _score_chunk_vector(
             job_chunk_embedding,
         )
 
-    grouped_context = _build_grouped_context(top_k_chunks)
-    job_requirement = f"[{chunk_type.upper()}] {chunk_content}"
     logger.debug("top_k_chunks_retrieved", count=len(top_k_chunks))
+    result = score_with_claims(
+        top_k_chunks,
+        pipeline=settings.scoring_pipeline,
+        candidate_header=candidate_header,
+        chunk_content=chunk_content,
+        chunk_type=chunk_type,
+        chunk_section=chunk_section,
+        force_score=force_score,
+        prompt_name=prompt_name,
+        first_scoring=first_scoring,
+        stored_type=stored_type,
+    )
+    return result, job_chunk_embedding
 
-    if settings.scoring_pipeline == "split":
-        sources = {c.source_type for c in top_k_chunks}
-        # Computed years of experience are derived from the resume's roles.
-        if "Roles (chronological):" in candidate_header:
-            sources.add("resume")
-        split_result = score_requirement_split(
+
+def _available_sources(claims: list, candidate_header: str) -> set[str]:
+    """The sources a writer may cite for these claims."""
+    sources = {c.source_type for c in claims}
+    # Computed years of experience are derived from the resume's roles.
+    if "Roles (chronological):" in candidate_header:
+        sources.add("resume")
+    return sources
+
+
+def score_with_claims(
+    claims: list,
+    *,
+    pipeline: str,
+    candidate_header: str,
+    chunk_content: str,
+    chunk_type: str,
+    chunk_section: str | None,
+    force_score: bool = False,
+    prompt_name: str | None = None,
+    first_scoring: bool = True,
+    stored_type: str | None = None,
+    stats: ScoringStats | None = None,
+) -> ChunkMatchResult:
+    """Score one requirement against the claims retrieved for it, with the given pipeline.
+
+    Everything after retrieval, shared by the scoring paths and the pipeline comparison
+    (evals/probes/pipelines.py). Pass `stats` to collect each model call's usage.
+    """
+    grouped_context = _build_grouped_context(claims)
+    job_requirement = f"[{chunk_type.upper()}] {chunk_content}"
+
+    if pipeline == "split":
+        return score_requirement_split(
             candidate_header=candidate_header,
             section=chunk_section,
             job_requirement=job_requirement,
             grouped_context=grouped_context,
-            labeled_context=_build_grouped_context(top_k_chunks, label_all=True),
-            available_sources=sources,
+            labeled_context=_build_grouped_context(claims, label_all=True),
+            available_sources=_available_sources(claims, candidate_header),
             force_score=force_score,
             first_scoring=first_scoring,
             stored_type=stored_type,
+            stats=stats,
         )
-        return split_result, job_chunk_embedding
 
     force_score_note = prompt.FORCE_SCORE_NOTE if force_score else ""
     llm = resolve_llm(TaskName.CHUNK_MATCHING)
@@ -568,7 +607,7 @@ def _score_chunk_vector(
                     candidate_header=candidate_header,
                     job_requirement=job_requirement,
                     grouped_context=grouped_context,
-                    k=len(top_k_chunks),
+                    k=len(claims),
                     force_score_note=force_score_note,
                 ),
             },
@@ -577,6 +616,7 @@ def _score_chunk_vector(
         temperature=prompt.TEMPERATURE,
         validate_fn=_validate_single_chunk,
         prompt_name=prompt_name or prompt.PROMPT_NAME_VECTOR_SINGLE,
+        stats_sink=stats.combined if stats else None,
     )
 
     raw = (
@@ -584,7 +624,7 @@ def _score_chunk_vector(
         if result.results
         else ChunkMatchResult(score=-1, rationale="Not evaluated")
     )
-    annotated = ChunkMatchResult(
+    return ChunkMatchResult(
         score=raw.score,
         rationale=raw.rationale,
         advocacy_blurb=raw.advocacy_blurb,
@@ -593,7 +633,6 @@ def _score_chunk_vector(
         include_in_scoring=raw.include_in_scoring,
         semantic_type=raw.semantic_type,
     )
-    return annotated, job_chunk_embedding
 
 
 # ---------------------------------------------------------------------------

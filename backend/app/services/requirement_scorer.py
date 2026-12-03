@@ -6,7 +6,7 @@ error, and there is no fallback to the combined pipeline.
 """
 
 from collections.abc import Collection
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timezone
 
 import structlog
@@ -14,14 +14,29 @@ import structlog
 from app.clients.jev_client import JevError, JevResponse, JevResponseError, choice_question
 from app.clients.llm_client import ResolvedLLM, resolve_llm
 from app.core.llm_tasks import TaskName
+from app.core.llm_utils import LLMCallStats
 from app.prompts import requirement_classification as prompt
 from app.schemas.matching import SplitMatchResult
-from app.services.requirement_rules import apply_first_scoring_rules, not_scored_explanation
+from app.services.requirement_rules import (
+    apply_first_scoring_rules,
+    apply_rescore_rules,
+    not_scored_explanation,
+)
 from app.services.requirement_writer import write_requirement
 
 logger = structlog.get_logger(__name__)
 
 PIPELINE = "split"
+
+
+@dataclass
+class ScoringStats:
+    """What a scoring run's model calls used. Pass one to collect it (the eval harness does);
+    each list gets one entry per call, including retried writing calls, which are billed too."""
+
+    classification: list[LLMCallStats] = field(default_factory=list)
+    writing: list[LLMCallStats] = field(default_factory=list)
+    combined: list[LLMCallStats] = field(default_factory=list)
 
 
 @dataclass(frozen=True)
@@ -51,7 +66,12 @@ def build_questions(*, forced: bool, ask_type: bool, ask_show: bool) -> dict[str
     return questions
 
 
-def _ask_jev(llm: ResolvedLLM, state: str, questions: dict[str, dict]) -> JevResponse:
+def _ask_jev(
+    llm: ResolvedLLM,
+    state: str,
+    questions: dict[str, dict],
+    stats_sink: list[LLMCallStats] | None = None,
+) -> JevResponse:
     """One Jev request, logged and metered like the app's other model calls."""
     from app.core.llm_call_logger import log_llm_call
     from app.core.llm_pricing import compute_cost_usd
@@ -81,6 +101,10 @@ def _ask_jev(llm: ResolvedLLM, state: str, questions: dict[str, dict]) -> JevRes
         span.set_attribute("llm.output_tokens", usage.output_tokens)
         span.set_attribute("llm.latency_ms", response.latency_ms)
 
+    if stats_sink is not None:
+        stats_sink.append(
+            LLMCallStats(usage.input_tokens, usage.output_tokens, 0, response.latency_ms, None)
+        )
     logger.info(
         "llm_call_complete",
         prompt_name=name,
@@ -111,10 +135,17 @@ def _ask_jev(llm: ResolvedLLM, state: str, questions: dict[str, dict]) -> JevRes
 
 
 def classify_requirement(
-    state: str, *, forced: bool, ask_type: bool, ask_show: bool
+    state: str,
+    *,
+    forced: bool,
+    ask_type: bool,
+    ask_show: bool,
+    stats_sink: list[LLMCallStats] | None = None,
 ) -> Classification:
     questions = build_questions(forced=forced, ask_type=ask_type, ask_show=ask_show)
-    response = _ask_jev(resolve_llm(TaskName.REQUIREMENT_CLASSIFICATION), state, questions)
+    response = _ask_jev(
+        resolve_llm(TaskName.REQUIREMENT_CLASSIFICATION), state, questions, stats_sink
+    )
 
     choices: dict[str, str] = {}
     for name, question in questions.items():
@@ -145,6 +176,7 @@ def score_requirement_split(
     force_score: bool = False,
     first_scoring: bool = True,
     stored_type: str | None = None,
+    stats: ScoringStats | None = None,
 ) -> SplitMatchResult:
     """Score one requirement.
 
@@ -153,8 +185,8 @@ def score_requirement_split(
 
     First scoring: Jev also answers the type and show questions, and the code rules set the
     score and flags. Rescoring keeps the stored type and flags, asking for the type only when
-    there is none. A forced score is always a rescore: the user asked for it, so no rule may
-    remove it or hide the item.
+    there is none; the one rule it applies is that a company introduction is never a gap. A
+    forced score is always a rescore, and no rule changes it: the user asked for it.
     """
     first_scoring = first_scoring and not force_score
     ask_type = first_scoring or not stored_type
@@ -171,6 +203,7 @@ def score_requirement_split(
         forced=force_score,
         ask_type=ask_type,
         ask_show=first_scoring,
+        stats_sink=stats.classification if stats else None,
     )
     semantic_type = classification.semantic_type if ask_type else stored_type
 
@@ -183,6 +216,8 @@ def score_requirement_split(
             "include_in_scoring": outcome.include_in_scoring,
             "should_render": outcome.should_render,
         }
+    elif not force_score:
+        score = apply_rescore_rules(score, semantic_type)
 
     if score == -1:
         rationale, blurb, sources = not_scored_explanation(semantic_type), None, []
@@ -194,6 +229,7 @@ def score_requirement_split(
             semantic_type=semantic_type,
             score=score,
             available_sources=available_sources,
+            stats_sink=stats.writing if stats else None,
         )
         rationale = writing.rationale.strip()
         blurb = (writing.advocacy_blurb or "").strip() or None

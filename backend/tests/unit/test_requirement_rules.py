@@ -7,6 +7,7 @@ from app.services.requirement_rules import (
     SEMANTIC_TYPE_RULES,
     FirstScoring,
     apply_first_scoring_rules,
+    apply_rescore_rules,
     not_scored_explanation,
 )
 
@@ -53,3 +54,10 @@ def test_every_semantic_type_jev_can_pick_has_a_rule_and_an_explanation():
         assert explanation.startswith("Not scored: ")
         # A rationale containing this word marks the item as a failed evaluation.
         assert "error" not in explanation.lower()
+
+
+@pytest.mark.parametrize("score", SCORES)
+@pytest.mark.parametrize("semantic_type", [*SEMANTIC_TYPES, None])
+def test_a_rescore_only_stops_company_introductions_becoming_gaps(semantic_type, score):
+    expected = -1 if semantic_type == "company_description" and score == 0 else score
+    assert apply_rescore_rules(score, semantic_type) == expected

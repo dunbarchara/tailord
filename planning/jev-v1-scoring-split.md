@@ -1,6 +1,6 @@
 # Jev v1: split requirement scoring
 
-Status: **in progress.** Written and approved 2026-11-30. Phases 0–3 are done; `split` is off by
+Status: **in progress.** Written and approved 2026-11-30. Phases 0–3 are done and the phase 4 harness is built; `split` is off by
 default and has made no real model calls through the app.
 
 ## Goal
@@ -132,6 +132,8 @@ Details settled while building:
 - Rescoring no longer sets `should_render` in either pipeline. The single-requirement rescore
   now shows a requirement when it first marks it as scored.
 - A forced score is always treated as a rescore: no rule removes the score or hides the item.
+- A rescore that is not forced applies one rule: a company introduction is never a gap (decided
+  2026-12-02). The flags still stay as they are.
 
 ### 3. Tests (no paid calls)
 - [x] Fake Jev and writer: every table row, forced scoring, rescore keeping user flags, missing
@@ -144,8 +146,10 @@ Details settled while building:
 - [x] `make check-backend`.
 
 ### 4. Comparison (paid: estimate and approval first)
-- [ ] Add a harness run that uses the **app's** split and combined functions on the frozen mock
-      set, with `gpt-5.4` for writing and for the combined path. Dry run, then approve a cap.
+- [x] Harness built: `backend/evals/probes/pipelines.py` runs the **app's** split and combined
+      scoring on the frozen mock set, with `gpt-5.4` for writing and for the combined path. It
+      has a dry run, a spend cap, resumable results and a `report` command. The paid run is
+      waiting for an approved dollar figure.
 - [ ] Report: score and type agreement, errors, gap counts, flag differences, cost and latency.
       The combined, two-question Jev request has not been tested; compare its answers with the
       separate earlier results.
@@ -170,11 +174,6 @@ path's rescore uses the same stored fields.
 3. Code writes the "not scored" explanation.
 4. Resume, GitHub and Additional Context for tailorings, letters and exports; detailed values stay
    stored; experience-management pages are unchanged.
-
-## Open question
-Overrides apply to the first scoring only, so a refresh can turn a company description that
-scored strong or partial into a gap, against the rule that a company introduction is never a gap.
-Proposed: keep that one override on unforced rescores too. Not built.
 
 ## Known issues to carry into the baseline
 - Role introductions that Jev scores 0 still show as gaps (`role_description` is always counted).
