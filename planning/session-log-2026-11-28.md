@@ -329,3 +329,44 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
   `gpt-5.4`: 10-item trial about $0.15; 200-item sample (every requirement of the types the rules
   act on, plus a random share of the rest) about $2.76; all 478 about $7.21. Jev is about $0.02
   of the sample figure. No paid calls made yet.
+
+## 39. Phase 4: results
+- Ran the comparison on 200 mock requirements with `gpt-5.4`: about $2.41 in all (trial $0.14,
+  sample $2.27). Six combined calls hit the Azure rate limit and were re-run.
+- No failures and no invalid sources in either arm; no gaps on pay, location, application or
+  legal text. Split costs about a quarter as much per requirement and takes about half the time.
+- Scores match the adjudicated labels 80% (combined) and 76% (split), not a significant difference;
+  types 82% and 94%. Jev says "strong" about twice as often as combined, and its wrong strong
+  answers are mostly low confidence (median 0.37, against 0.97 for the right ones).
+- Small fix found in the trial: a writer may repeat a source label in full (`github: repo-name`);
+  the writer's reply model now reads that as `github`, which saves a billed retry.
+- Details and the review notes: `planning/results/pipelines.md`.
+
+## 40. Confidence threshold for strong answers
+- Decided to bias down when Jev is split. From the recorded probabilities and labels: a strong
+  answer needs a probability of at least 0.8 (strong precision 72% to 88%, overclaims 82 to 70,
+  accuracy unchanged). No rule for partial against gap: the data does not separate right partials
+  from wrong ones. Both numbers are named constants in `requirement_rules.py`.
+- Built it in the scorer (before the type rules, every scoring, raw answer kept as
+  `adjusted_from`) with tests, including the exact boundary.
+- The comparison harness now versions each arm separately, so re-running only the split arm
+  with the new rule costs about $0.51 and keeps the combined results.
+
+## 41. Do Jev's judgments have merit on their own?
+- Asked to judge Jev against the product rules rather than against the model-written labels.
+  Blind review of 55 requirements (43 that differ from the labels, 12 controls): about 85% of the 200
+  scores clearly defensible, 12% borderline, 3% (six) not defensible; 12 of 13 differing types
+  defensible. Details in `planning/results/jev-merit-review.md`.
+- The six are mostly not-requirements that got scored (a "Minimum Qualifications:" line, an
+  interview-process paragraph, an unrelated role paragraph as a gap).
+- Decided not to run the $0.51 split re-run: it would only measure the confidence rule against the
+  labels. The rule is a product choice, and a small local end-to-end run in phase 5 will exercise it.
+
+## 42. Two rules for chunks that are not requirements
+- Built the two rules proposed in the merit review: a short line ending in a colon (up to 20
+  words) is not scored, and a role-description paragraph is never a gap, as for company descriptions.
+  Bullets that describe the role can still be gaps. Both apply to first scoring and to rescoring that
+  is not forced; a lead-in line also stops counting as a requirement.
+- On the saved 200 results the rules change exactly two requirements, both labelled not scored.
+  Breaking each rule on purpose makes the new tests fail.
+- Not caught: a plain label without a colon ("Your responsibilities").

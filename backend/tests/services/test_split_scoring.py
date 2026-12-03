@@ -41,6 +41,7 @@ class FakeJev:
         self.choices = {"match_score": "2", "semantic_type": "job_requirement", "show": "show"}
         self.choices.update(choices or {})
         self.per_requirement: dict[str, dict] = {}  # requirement text -> its own choices
+        self.probabilities: dict[str, dict] = {}  # question -> {option: probability}
         self.error = error
         self.delay = delay
         self.calls: list[SimpleNamespace] = []
@@ -57,7 +58,14 @@ class FakeJev:
         answers = {
             name: SimpleNamespace(
                 choice=choices[name],
-                model_dump=lambda exclude, name=name: {"choice": choices[name]},
+                model_dump=lambda exclude, name=name: (
+                    {"choice": choices[name]}
+                    | (
+                        {"probabilities": self.probabilities[name]}
+                        if name in self.probabilities
+                        else {}
+                    )
+                ),
             )
             for name in questions
         }
@@ -220,6 +228,42 @@ def test_rescore_asks_only_for_the_score_and_keeps_the_stored_type(models):
     assert list(models.jev.calls[0].questions) == ["match_score"]
     assert (result.score, result.semantic_type) == (0, "role_description")
     assert not result.sets_type and not result.sets_flags
+
+
+@pytest.mark.parametrize(
+    "probability,expected,adjusted_from",
+    [(0.95, 2, None), (0.8, 2, None), (0.79, 1, 2), (0.5, 1, 2)],
+)
+@pytest.mark.parametrize("path", ["first", "rescore", "forced"])
+def test_a_strong_answer_that_is_not_sure_is_scored_partial_and_written_as_partial(
+    models, path, probability, expected, adjusted_from
+):
+    models.jev.choices["match_score"] = "2"
+    models.jev.probabilities["match_score"] = {"2": probability, "1": 1 - probability}
+    kwargs = {
+        "first": {},
+        "rescore": {"first_scoring": False, "stored_type": "job_requirement"},
+        "forced": {"force_score": True},
+    }[path]
+
+    result = _score(**kwargs)
+
+    assert result.score == expected
+    assert result.classification["adjusted_from"] == adjusted_from
+    assert f"Score: {'strong' if expected == 2 else 'partial'} match" in models.writer.prompts[0]
+    # Jev's own answer is kept as it was given.
+    assert result.classification["answers"]["match_score"]["choice"] == "2"
+
+
+def test_confidence_adjustment_comes_before_the_type_rules(models):
+    """A sure-looking strong answer on pay is still not scored; an unsure one on a company
+    description still stops being a gap or partial correctly."""
+    models.jev.choices.update(match_score="2", semantic_type="compensation")
+    models.jev.probabilities["match_score"] = {"2": 0.6, "1": 0.4}
+
+    result = _score()
+
+    assert result.score == -1 and result.classification["adjusted_from"] == 2
 
 
 @pytest.mark.parametrize("forced,expected", [(False, -1), (True, 0)])
@@ -574,3 +618,63 @@ def test_gap_analysis_asks_only_about_gaps_and_partials_that_are_shown(models):
     assert result["unsourced_claim_count"] == len(expected["gap"])
     # The question is written from the stored explanation.
     assert any("No evidence of it was found." in prompt for prompt in asked)
+
+
+# ---------------------------------------------------------------------------
+# Lead-in lines and role introductions, through the real scoring paths
+# ---------------------------------------------------------------------------
+
+
+def test_a_lead_in_line_is_not_scored_and_no_text_is_written(models):
+    models.jev.choices.update(match_score="1", semantic_type="job_requirement")
+
+    [saved] = _enrich([_posting_chunk(0, "Minimum Qualifications:", "paragraph")])
+
+    assert (saved.match_score, saved.include_in_scoring, saved.should_render) == (-1, False, True)
+    assert saved.evaluation_status == "skipped"
+    assert "introduces the items that follow" in saved.match_rationale
+    assert models.writer.prompts == []
+    assert saved.classification["answers"]["match_score"] == {"choice": "1"}  # Jev's raw answer
+
+
+def test_a_role_paragraph_scored_as_a_gap_is_not_scored_but_a_bullet_still_is(models):
+    models.jev.choices.update(match_score="0", semantic_type="role_description")
+    models.writer = FakeWriter(GAP_WRITING)
+
+    paragraph, bullet = _enrich(
+        [
+            _posting_chunk(0, "We want an Account Executive to run the sales cycle.", "paragraph"),
+            _posting_chunk(1, "Run the full sales cycle from first call to contract."),
+        ]
+    )
+
+    assert (paragraph.match_score, paragraph.include_in_scoring) == (-1, False)
+    assert (paragraph.evaluation_status, paragraph.semantic_type) == ("skipped", "role_description")
+    assert (bullet.match_score, bullet.include_in_scoring) == (0, True)
+    assert len(models.writer.prompts) == 1  # only the bullet is written
+
+
+@pytest.mark.parametrize("path", [_refresh, _rescore])
+def test_a_rescore_does_not_score_a_lead_in_or_turn_a_role_paragraph_into_a_gap(models, path):
+    models.jev.choices["match_score"] = "0"
+    models.writer = FakeWriter(GAP_WRITING)
+    intro = _stored_chunk(
+        chunk_type="paragraph", semantic_type="role_description", content="We want a sales rep."
+    )
+    lead_in = _stored_chunk(chunk_type="paragraph", content="Preferred Qualifications:")
+
+    path(intro)
+    path(lead_in)
+
+    assert (intro.match_score, intro.evaluation_status) == (-1, "skipped")
+    assert (lead_in.match_score, lead_in.evaluation_status) == (-1, "skipped")
+    assert intro.include_in_scoring is True  # a rescore keeps the stored flags
+    assert models.writer.prompts == []
+
+
+def test_a_forced_score_is_still_given_for_a_lead_in(models):
+    models.jev.choices["match_score"] = "1"
+
+    result = _score(force_score=True, lead_in=True)
+
+    assert result.score == 1  # the user asked for it

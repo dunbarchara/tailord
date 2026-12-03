@@ -18,6 +18,7 @@ from app.core.llm_utils import LLMCallStats
 from app.prompts import requirement_classification as prompt
 from app.schemas.matching import SplitMatchResult
 from app.services.requirement_rules import (
+    apply_confidence_bias,
     apply_first_scoring_rules,
     apply_rescore_rules,
     not_scored_explanation,
@@ -177,6 +178,8 @@ def score_requirement_split(
     first_scoring: bool = True,
     stored_type: str | None = None,
     stats: ScoringStats | None = None,
+    chunk_type: str = "bullet",
+    lead_in: bool = False,
 ) -> SplitMatchResult:
     """Score one requirement.
 
@@ -207,20 +210,25 @@ def score_requirement_split(
     )
     semantic_type = classification.semantic_type if ask_type else stored_type
 
-    score = classification.score
+    # Jev's answer, adjusted when it is split between two scores; the writer follows the result.
+    probabilities = classification.answers["match_score"].get("probabilities") or {}
+    biased = apply_confidence_bias(classification.score, probabilities)
+    score = biased
     flags: dict[str, bool] = {}
     if first_scoring:
-        outcome = apply_first_scoring_rules(score, semantic_type, classification.show)
+        outcome = apply_first_scoring_rules(
+            score, semantic_type, classification.show, chunk_type=chunk_type, lead_in=lead_in
+        )
         score = outcome.score
         flags = {
             "include_in_scoring": outcome.include_in_scoring,
             "should_render": outcome.should_render,
         }
     elif not force_score:
-        score = apply_rescore_rules(score, semantic_type)
+        score = apply_rescore_rules(score, semantic_type, chunk_type=chunk_type, lead_in=lead_in)
 
     if score == -1:
-        rationale, blurb, sources = not_scored_explanation(semantic_type), None, []
+        rationale, blurb, sources = not_scored_explanation(semantic_type, lead_in), None, []
     else:
         writing = write_requirement(
             candidate_header=candidate_header,
@@ -247,6 +255,7 @@ def score_requirement_split(
             "pipeline": PIPELINE,
             "model": classification.model,
             "answers": classification.answers,
+            "adjusted_from": classification.score if biased != classification.score else None,
             "forced": force_score,
             "scored_at": datetime.now(timezone.utc).isoformat(),
         },

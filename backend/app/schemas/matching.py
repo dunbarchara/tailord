@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 # Where a claim came from, as stored. Users see these grouped into three names
 # (app/services/chunk_display.SOURCE_LABELS).
@@ -44,3 +44,15 @@ class RequirementWriting(BaseModel):
     rationale: str
     advocacy_blurb: str | None = None
     experience_sources: list[ExperienceSourceType] = []
+
+    @field_validator("experience_sources", mode="before")
+    @classmethod
+    def _accept_labels_as_shown(cls, sources):
+        """The context labels a GitHub claim "[github: repo-name]", and a writer may repeat the
+        label in full or with its brackets. The source is "github"."""
+        if not isinstance(sources, list):
+            return sources
+        return [
+            "github" if isinstance(s, str) and s.strip("[] ").startswith("github:") else s
+            for s in (s.strip("[] ") if isinstance(s, str) else s for s in sources)
+        ]

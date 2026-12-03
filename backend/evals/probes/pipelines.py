@@ -11,8 +11,8 @@ checked against it, so both arms read the context the earlier benchmarks used.
     uv run python -m evals.probes.pipelines review                # blind writing review file
 
 `--items sample` (default) takes every requirement of the types the rules act on plus a
-random share of the rest; `--items full` takes all 478. Results are kept per version of the
-prompts and models, so changing either starts a fresh set and never mixes with an older one.
+random share of the rest; `--items full` takes all 478. Results are kept per arm and per version of
+that arm's prompts, models and rules, so changing one starts a fresh set for that arm only.
 Local only: the model overrides need ENVIRONMENT=local.
 """
 
@@ -40,7 +40,13 @@ from app.services.chunk_matcher import (
     resolve_chunk_flags,
     score_with_claims,
 )
-from app.services.requirement_rules import NEVER_SCORED_TYPES, SEMANTIC_TYPE_RULES
+from app.services.requirement_rules import (
+    NEVER_SCORED_TYPES,
+    PARTIAL_MAX_GAP_PROBABILITY,
+    RULES_VERSION,
+    SEMANTIC_TYPE_RULES,
+    STRONG_MIN_PROBABILITY,
+)
 from app.services.requirement_scorer import ScoringStats, build_questions
 from evals.probes.job_bounds import JEV_OVERHEAD_TOKENS
 from evals.retrieval import (
@@ -150,19 +156,35 @@ def route_models() -> dict[str, str]:
     return routed
 
 
-def version_of(routed: dict[str, str]) -> str:
-    """Identity of the prompts and models a result came from."""
-    payload = {
-        "models": routed,
-        "combined": chunk_matching.SYSTEM,
-        "writing": requirement_writing.SYSTEM,
-        "questions": build_questions(forced=False, ask_type=True, ask_show=True),
+def versions_of(routed: dict[str, str]) -> dict[str, str]:
+    """Identity of what each arm's results came from: its models, prompts and rules. Each arm
+    has its own, so changing one never makes the other pay for its answers again."""
+    payloads = {
+        "combined": {"model": routed["chunk_matching"], "prompt": chunk_matching.SYSTEM},
+        "split": {
+            "models": [routed["requirement_classification"], routed["requirement_writing"]],
+            "writing": requirement_writing.SYSTEM,
+            "questions": build_questions(forced=False, ask_type=True, ask_show=True),
+            "bias": [STRONG_MIN_PROBABILITY, PARTIAL_MAX_GAP_PROBABILITY],
+            "rules": RULES_VERSION,
+        },
     }
-    return hashlib.sha256(canonical(payload).encode()).hexdigest()[:8]
+    return {
+        arm: hashlib.sha256(canonical(payload).encode()).hexdigest()[:8]
+        for arm, payload in payloads.items()
+    }
 
 
-def results_path(version: str) -> Path:
-    return OUT_DIR / f"run-{version}.jsonl"
+def results_path(arm: str, version: str) -> Path:
+    return OUT_DIR / f"{arm}-{version}.jsonl"
+
+
+def load_arms(versions: dict[str, str]) -> dict[tuple[str, str], dict]:
+    """Finished records of every arm, each from its own version's file."""
+    records: dict[tuple[str, str], dict] = {}
+    for arm, version in versions.items():
+        records |= load_records(results_path(arm, version))
+    return records
 
 
 def load_records(path: Path) -> dict[tuple[str, str], dict]:
@@ -355,7 +377,7 @@ def execute(
 
 def run(kind: str, limit: int | None, max_spend: float | None, concurrency: int) -> None:
     routed = route_models()
-    version = version_of(routed)
+    versions = versions_of(routed)
     rows = read_artifact(RETRIEVAL_PATH)[1]
     types = {r.item_id: r.label for r in read_labels(adjudicated_path("semantic_type"))}
     items = build_items(select(rows, types, kind, limit))
@@ -363,8 +385,7 @@ def run(kind: str, limit: int | None, max_spend: float | None, concurrency: int)
     if None in prices.values():
         raise SystemExit("a model has no pricing, so a spend cap cannot be enforced")
 
-    path = results_path(version)
-    done = load_records(path)
+    done = load_arms(versions)
     out_tokens = measured_output_tokens(done.values())
     stored_jev = stored_single_question_scores()
     units = []
@@ -375,7 +396,7 @@ def run(kind: str, limit: int | None, max_spend: float | None, concurrency: int)
             writes = stored_jev.get(item.id, "0") != "-1"  # the earlier Jev answer, as a guide
             units.append((arm, item, estimate_unit(arm, item, prices, out_tokens, writes)))
 
-    print(f"models: {routed}  version: {version}")
+    print(f"models: {routed}  versions: {versions}")
     print(f"items: {len(items)} ({kind}); {len(units)} units to run, {len(done)} already done")
     for arm in ARMS:
         arm_units = [u for u in units if u[0] == arm]
@@ -390,11 +411,16 @@ def run(kind: str, limit: int | None, max_spend: float | None, concurrency: int)
     write_lock = threading.Lock()
 
     def save(record: dict) -> None:
+        path = results_path(record["arm"], record["version"])
         with write_lock, path.open("a", encoding="utf-8") as f:
             f.write(canonical(record) + "\n")
 
     outcome = execute(
-        units, lambda arm, item: run_one(arm, item, prices, version), save, max_spend, concurrency
+        units,
+        lambda arm, item: run_one(arm, item, prices, versions[arm]),
+        save,
+        max_spend,
+        concurrency,
     )
     print(f"done {outcome['done']} units; ${outcome['spent']:.4f} spent")
     if outcome["stopped_at_cap"]:
@@ -448,6 +474,11 @@ def load_truth() -> dict[str, dict]:
         for item_id, label in scores.items()
         if item_id in items
     }
+
+
+def chunk_of(item_id: str) -> str:
+    """The posting chunk an item id belongs to (item ids end with the profile id)."""
+    return item_id.rsplit(":", 1)[0]
 
 
 def _pct(n: int, d: int) -> str:
@@ -505,7 +536,7 @@ def summarize(
             "jev asked one question at a time (earlier run)",
             _pct(sum(single_scores[i] == truth[i]["score"] for i in jev_hit), len(jev_hit)),
             _pct(
-                sum(single_types.get(i) == truth[i]["type"] for i in jev_hit),
+                sum(single_types.get(chunk_of(i)) == truth[i]["type"] for i in jev_hit),
                 len(jev_hit),
             ),
         ]
@@ -519,7 +550,7 @@ def summarize(
         for i in ok["split"]
     }
     same_score = [i for i in raw if i in single_scores]
-    same_type = [i for i in raw if i in single_types]
+    same_type = [i for i in raw if chunk_of(i) in single_types]
     lines.append("## Jev: three questions together vs one at a time")
     table(
         ["question", "same answer as before"],
@@ -534,7 +565,7 @@ def summarize(
             [
                 "semantic_type (now sees the candidate's experience)",
                 _pct(
-                    sum(raw[i]["semantic_type"] == single_types[i] for i in same_type),
+                    sum(raw[i]["semantic_type"] == single_types[chunk_of(i)] for i in same_type),
                     len(same_type),
                 ),
             ],
@@ -658,16 +689,23 @@ def summarize(
     return "\n".join(lines)
 
 
-def report(write: bool) -> None:
-    files = sorted(OUT_DIR.glob("run-*.jsonl"), key=lambda p: p.stat().st_mtime)
-    if not files:
-        raise SystemExit("no results yet")
-    records = load_records(files[-1])
+def current_records(overrides: dict[str, str] | None = None) -> tuple[dict, dict[str, str]]:
+    """The records of the current code's versions (or of the given ones), and those versions."""
+    versions = versions_of(route_models()) | (overrides or {})
+    records = load_arms(versions)
+    if not records:
+        raise SystemExit(f"no results for versions {versions}")
+    return records, versions
+
+
+def report(write: bool, overrides: dict[str, str] | None = None) -> None:
+    records, versions = current_records(overrides)
     text = summarize(
         records, load_truth(), stored_single_question_scores(), stored_single_question_types()
     )
     heading = (
-        f"# Pipelines: combined vs split\n\nVersion `{files[-1].stem.removeprefix('run-')}`.\n\n"
+        "# Pipelines: combined vs split\n\n"
+        f"Versions: combined `{versions['combined']}`, split `{versions['split']}`.\n\n"
     )
     print(text)
     if write:
@@ -679,12 +717,9 @@ def report(write: bool) -> None:
 # ── Blind writing review ──────────────────────────────────────────────────────
 
 
-def review(size: int = REVIEW_SIZE) -> None:
+def review(size: int = REVIEW_SIZE, overrides: dict[str, str] | None = None) -> None:
     """Write a review file with both arms' text for a sample, arms hidden and order shuffled."""
-    files = sorted(OUT_DIR.glob("run-*.jsonl"), key=lambda p: p.stat().st_mtime)
-    if not files:
-        raise SystemExit("no results yet")
-    records = load_records(files[-1])
+    records, _ = current_records(overrides)
     rows = {r["id"]: r for r in read_artifact(RETRIEVAL_PATH)[1]}
     ids = sorted(
         i
@@ -726,11 +761,18 @@ def main() -> None:
     ap.add_argument("--max-spend", type=float, help="USD cap; omit for a dry run")
     ap.add_argument("--concurrency", type=int, default=DEFAULT_CONCURRENCY)
     ap.add_argument("--write", action="store_true", help="report: save to planning/results")
+    ap.add_argument("--combined-version", help="report/review: read this version's results")
+    ap.add_argument("--split-version", help="report/review: read this version's results")
     args = ap.parse_args()
+    overrides = {
+        arm: v
+        for arm, v in (("combined", args.combined_version), ("split", args.split_version))
+        if v
+    }
     if args.command == "report":
-        report(args.write)
+        report(args.write, overrides)
     elif args.command == "review":
-        review()
+        review(overrides=overrides)
     else:
         run(args.items, args.limit, args.max_spend, args.concurrency)
 

@@ -22,7 +22,7 @@ from app.services.job_bounds_detector import (
     detect_job_content_bounds,
 )
 from app.services.profile_formatter import format_sourced_profile
-from app.services.requirement_rules import SEMANTIC_TYPE_RULES
+from app.services.requirement_rules import SEMANTIC_TYPE_RULES, is_lead_in
 from app.services.requirement_scorer import ScoringStats, score_requirement_split
 
 logger = structlog.get_logger(__name__)
@@ -592,6 +592,8 @@ def score_with_claims(
             first_scoring=first_scoring,
             stored_type=stored_type,
             stats=stats,
+            chunk_type=chunk_type,
+            lead_in=is_lead_in(chunk_content),
         )
 
     force_score_note = prompt.FORCE_SCORE_NOTE if force_score else ""

@@ -58,3 +58,21 @@ def test_user_template_takes_the_decision_and_context():
         score_name=prompt.SCORE_NAMES[1],
     )
     assert "Score: partial match" in text and "[resume]" in text
+
+
+@pytest.mark.parametrize(
+    "written,stored",
+    [
+        (["github: fastapi-template", "resume"], ["github", "resume"]),
+        (["[github: csv-to-api]", "[resume]"], ["github", "resume"]),
+        (["github", "github_pr"], ["github", "github_pr"]),
+    ],
+)
+def test_sources_repeated_as_labelled_in_the_context_are_accepted(written, stored):
+    parsed = RequirementWriting.model_validate({"rationale": "r", "experience_sources": written})
+    assert parsed.experience_sources == stored
+
+
+def test_a_source_that_is_not_one_of_ours_is_still_refused():
+    with pytest.raises(ValueError):
+        RequirementWriting.model_validate({"rationale": "r", "experience_sources": ["linkedin"]})

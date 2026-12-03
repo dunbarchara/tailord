@@ -1,6 +1,6 @@
 # Jev v1: split requirement scoring
 
-Status: **in progress.** Written and approved 2026-11-30. Phases 0–3 are done and the phase 4 harness is built; `split` is off by
+Status: **in progress.** Written and approved 2026-11-30. Phases 0–3 are done and the phase 4 comparison has run (results in `planning/results/pipelines.md`); `split` is off by
 default and has made no real model calls through the app.
 
 ## Goal
@@ -29,17 +29,26 @@ gets a writing call (gaps get an explanation only). Code overrides Jev only here
 |---|---|
 | `compensation`, `location`, `application_info`, `legal` | Always -1: nothing a candidate could have or lack |
 | `company_description` | A gap becomes -1; strong and partial stand as normal scores |
+| `role_description`, chunk is a paragraph | The same: a paragraph introducing the role is never a gap; bullets can still be gaps |
+| Any type, chunk is a lead-in line | Always -1: a short line ending in a colon ("Minimum Qualifications:") only introduces what follows |
 | All other types | None |
 
 `should_render` comes from the type rules (the yes/no answer for `other`). `include_in_scoring` is
-true whenever the stored score is not -1 for `company_description` and `other`, so scored items are
-refreshed. Other types keep their current rule.
+true whenever the stored score is not -1 for `company_description`, `other` and role-description
+paragraphs, and never for a lead-in line, so scored items are refreshed. Other types keep their
+current rule. A lead-in line still shows as it does today (its type's display rule).
 
 About the flag: score counts, gap questions and the letter ignore `include_in_scoring`; they use
 the score and `should_render`. The flag mainly controls whether a refresh rescores the item, and
 sets the "Requirement / Not a req." toggle. Today a company description can therefore show and
 count as a strong match while marked as not a requirement, and refresh never updates it.
 
+- **Err toward the lower score when Jev is split.** Jev's answer comes with a probability per
+  score. A "strong" answer needs a probability of at least 0.8, otherwise it is stored as partial
+  (`STRONG_MIN_PROBABILITY` in `requirement_rules.py`). It applies before the type rules, to
+  every scoring (first, rescore, forced), and the raw answer is kept with `adjusted_from`. The
+  partial-against-gap equivalent exists but is switched off (`PARTIAL_MAX_GAP_PROBABILITY`):
+  see "Confidence threshold" below.
 - **No score:** the explanation is a fixed sentence written by code from the type, so every
   item still says why it was not scored.
 - **Rescoring** (refresh, one requirement, gap answer): keep the stored type and flags, so user
@@ -77,6 +86,22 @@ count as a strong match while marked as not a requirement, and refresh never upd
   with probabilities. Record both model ids on `Tailoring.models`.
 - Log Jev calls like other model calls (tokens, cost, latency, errors).
 - Update the debug panel so it does not show the combined prompt for a split run.
+
+## Confidence threshold (decided 2026-12-03)
+Chosen from Jev's recorded probabilities on the 478 mock requirements and their adjudicated labels
+(`planning/results/pipelines.md`). The probabilities barely differ between asking one question and
+three (median difference 0.02), so one number serves first scoring and rescoring.
+- **Strong needs 0.8.** Of 127 strong answers, 35 were wrong; at 0.8, 11 are wrong and 13 right
+  ones become partial. Strong precision goes from 72% to 88%, overclaims fall from 82 to 70 and
+  underclaims rise from 21 to 34; accuracy stays about the same (78.5% to 78.2%). Correct strong
+  answers have a median probability of 0.97; wrong ones sit between 0.4 and 0.9. Held out (the 278
+  requirements outside the 200 sample) the direction is the same.
+- **Partial against gap: no rule.** A partial answer's own probability is the same whether it is
+  right or wrong (median 0.58 and 0.60). Demoting on the probability of gap at 0.4 fixes 5 and
+  wrongly demotes 4; at 0.3 it fixes 12 and demotes 22. A wrongly demoted partial also loses a
+  showcased experience. Revisit with more data.
+- Not addressed: items labelled not scored (company and role introductions) that Jev scores
+  partial or strong. About 35 of 478; no probability signal separates them.
 
 ## Source names
 Users should see **Resume**, **GitHub** and **Additional Context**.
@@ -132,8 +157,8 @@ Details settled while building:
 - Rescoring no longer sets `should_render` in either pipeline. The single-requirement rescore
   now shows a requirement when it first marks it as scored.
 - A forced score is always treated as a rescore: no rule removes the score or hides the item.
-- A rescore that is not forced applies one rule: a company introduction is never a gap (decided
-  2026-12-02). The flags still stay as they are.
+- A rescore that is not forced applies the same two score rules: introductions are never gaps, and
+  lead-in lines are not scored (decided 2026-12-02 and 2026-12-03). The flags still stay as they are.
 
 ### 3. Tests (no paid calls)
 - [x] Fake Jev and writer: every table row, forced scoring, rescore keeping user flags, missing
@@ -149,11 +174,13 @@ Details settled while building:
 - [x] Harness built: `backend/evals/probes/pipelines.py` runs the **app's** split and combined
       scoring on the frozen mock set, with `gpt-5.4` for writing and for the combined path. It
       has a dry run, a spend cap, resumable results and a `report` command. The paid run is
-      waiting for an approved dollar figure.
-- [ ] Report: score and type agreement, errors, gap counts, flag differences, cost and latency.
-      The combined, two-question Jev request has not been tested; compare its answers with the
-      separate earlier results.
-- [ ] Blind review of a writing sample: supports the score, cites accurate sources, invents nothing.
+      Ran on 2026-12-03: a 10-item trial, then a 200-item sample, about $2.41 in all.
+- [x] Report: score and type agreement, errors, gap counts, flag differences, cost and latency.
+      Jev's three questions together gave the same score as its earlier single question on 95% of
+      items and the same type on 94%.
+- [x] Blind review of a writing sample (14 of 40 pairs read): the text supports the score, cites
+      accurate sources, invents nothing.
+- [ ] Re-run the split arm with the confidence rule (estimate $0.51, cap $0.77) and compare.
 - [ ] Before making `split` the default: no more errors than `combined`; no gaps on types the
       table never counts; no invalid sources; writing review accepted; score differences reviewed.
 - [ ] Extend the offline CI gate to the split path (recording its cache is also a paid step).
@@ -175,8 +202,16 @@ path's rescore uses the same stored fields.
 4. Resume, GitHub and Additional Context for tailorings, letters and exports; detailed values stay
    stored; experience-management pages are unchanged.
 
+## Review of Jev's judgments
+`planning/results/jev-merit-review.md`: a blind review of 55 of the 200 scores found about 85% clearly
+defensible, 12% borderline and 3% not defensible, and 12 of 13 differing types defensible. The
+exceptions are mostly chunks that are not requirements. Two code rules now cover them: short lead-in
+lines ending in a colon are not scored, and a role-description paragraph is never a gap. On the
+saved 200 results they change exactly two requirements, both labelled not scored.
+
 ## Known issues to carry into the baseline
-- Role introductions that Jev scores 0 still show as gaps (`role_description` is always counted).
+- A plain label with no colon ("Your responsibilities") is not recognised as a lead-in and is left
+  to Jev.
 - Company introductions: Jev's tested instructions mostly treat them as not scored, so the "score
   it when it can showcase experience" rule is handled inconsistently.
 - Jev's instructions are a condensed version of the app's rubric, so some scores will differ.

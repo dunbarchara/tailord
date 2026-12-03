@@ -83,10 +83,40 @@ def test_a_transient_failure_is_not_a_finished_record(tmp_path):
     assert set(probe.load_records(path)) == {("combined", "a"), ("split", "b")}
 
 
-def test_the_version_follows_the_models():
-    routed = {"chunk_matching": "gpt-5.4", "requirement_writing": "gpt-5.4"}
-    assert probe.version_of(routed) == probe.version_of(dict(routed))
-    assert probe.version_of(routed) != probe.version_of({**routed, "requirement_writing": "x"})
+ROUTED = {
+    "chunk_matching": "gpt-5.4",
+    "requirement_classification": "jev-1.14.0",
+    "requirement_writing": "gpt-5.4",
+}
+
+
+def test_each_arm_has_its_own_version(monkeypatch):
+    base = probe.versions_of(ROUTED)
+    assert base == probe.versions_of(dict(ROUTED)) and base["combined"] != base["split"]
+
+    # A different writer changes the split arm only.
+    other_writer = probe.versions_of({**ROUTED, "requirement_writing": "x"})
+    assert other_writer["split"] != base["split"] and other_writer["combined"] == base["combined"]
+
+    # So does the confidence rule, which the combined arm never uses.
+    monkeypatch.setattr(probe, "STRONG_MIN_PROBABILITY", 0.5)
+    assert probe.versions_of(ROUTED)["split"] != base["split"]
+    assert probe.versions_of(ROUTED)["combined"] == base["combined"]
+
+    # A different combined model changes that arm only.
+    other_model = probe.versions_of({**ROUTED, "chunk_matching": "y"})
+    assert other_model["combined"] != base["combined"]
+
+
+def test_records_are_read_from_each_arms_own_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(probe, "OUT_DIR", tmp_path)
+    for arm, version in (("combined", "c1"), ("split", "s1"), ("split", "s2")):
+        path = probe.results_path(arm, version)
+        path.write_text(json.dumps({"arm": arm, "item_id": version, "output": {}}) + "\n")
+
+    records = probe.load_arms({"combined": "c1", "split": "s2"})
+
+    assert set(records) == {("combined", "c1"), ("split", "s2")}  # not the older split results
 
 
 def test_a_run_records_the_result_flags_and_usage(monkeypatch):
