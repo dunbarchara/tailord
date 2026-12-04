@@ -108,7 +108,8 @@ docker compose up -d          # PostgreSQL :5432 + Azurite blob storage :10000
 cp .env.example .env
 # Required: DATABASE_URL, API_KEY, AZURE_STORAGE_CONNECTION_STRING, AZURE_STORAGE_CONTAINER
 # Required by the model registry: LLM_BASE_URL, LLM_API_KEY, TYPESAFE_API_KEY (see below)
-# Optional for local LLM: LLM_BASE_URL=http://localhost:1234/v1, LLM_MODEL=<your-model>
+# Models are chosen in llm_models.dev.json; override with LLM_DEFAULT_GENERATIVE=<entry>
+# For a local LLM: LLM_BASE_URL=http://localhost:1234/v1 and a local entry from that file
 uv sync
 uv run alembic upgrade head   # apply migrations (requires db container to be up)
 uv run uvicorn app.main:app --reload   # http://localhost:8000
@@ -146,7 +147,7 @@ The Azurite account key above is the well-known public default shipped with ever
 | `DATABASE_URL` | backend | PostgreSQL connection string |
 | `LLM_BASE_URL` | backend | OpenAI-compatible endpoint (omit to use OpenAI directly) |
 | `LLM_API_KEY` | backend | LLM API key (omit for local models) |
-| `LLM_MODEL` | backend | Model name (`gpt-4o-mini`, `qwen2.5-72b`, etc.) |
+| `LLM_DEFAULT_GENERATIVE` | backend (local) | Optional: a model entry from `llm_models.dev.json` to use for generative tasks |
 | `TYPESAFE_API_KEY` | backend | TypeSafe (Jev) API key; required at startup |
 | `SCORING_PIPELINE` | backend | `split` (default: Jev scores, a generative model writes) or `combined` (legacy) |
 | `STORAGE_PROVIDER` | backend | `azure` or `aws` |

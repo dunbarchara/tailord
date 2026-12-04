@@ -449,3 +449,45 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
 - Not yet checked with real calls.
 - Then set to 0.6: of the four, the 0.62 and 0.68 ones stay strong; 0.49 and 0.58 stay partial.
   On the 478 mock requirements: 85 strong match their label, 23 do not.
+
+## 50. Newer generative models: plumbing and smoke test
+- Plan in `model-comparison.md`. Registry entries can now set `reasoning_effort` and drop
+  `temperature`; reasoning tokens are recorded. Entries for gpt-6.2-sol, gpt-6.1-terra and
+  gpt-6-luna are in the local registry only; production is unchanged. Prices added to the cost
+  catalog and dashboard queries.
+- Smoke test (`evals/probes/model_smoke.py`), $0.028: the 13 configurations (with the two
+  baselines) return valid JSON; the new models refuse `temperature` with reasoning on and refuse
+  `max` effort. gpt-5.4 cited a company name as a source on its one try.
+
+## 51. Model comparison: screen
+- Built `evals/probes/model_comparison.py`: the app's own task functions, with the model swapped
+  per registry entry; every request recorded; nothing written to the app's call log.
+- Screen of 13 setups, $1.51 (estimate $2.53, cap $3.50): no failures or retries. New models match
+  or beat 5.4 on the small sample at a third to two thirds of the cost; Luna costs a small
+  fraction of mini but is slower.
+- Final-round dry run for 8 setups: about $1.98. Waiting for approval.
+
+## 52. Model comparison: final round
+- 8 setups on 126 cases: $1.25 (cap $2.50), no failures.
+- Recommended: gpt-6.1-terra at effort none for generative tasks, medium for job bounds;
+  gpt-6-luna low as the local default. Not applied; waiting for a decision.
+- Open before switching: smoke test the rarely run tasks; decide whether shorter letters are
+  wanted; check deployment quotas.
+
+## 53. Switched to Terra and Luna
+- Smoke test of the four untested tasks (user input parse, resume polish, GitHub enrichment, PR
+  extraction) on Terra none and Luna low: all returned valid output.
+- `llm_models.json`: generative default `gpt-6.1-terra-none`, job bounds `gpt-6.1-terra-medium`.
+  `llm_models.dev.json`: default `gpt-6-luna-low`. The 5.4 entries stay, for rollback.
+- Before deploying: confirm the `gpt-6.1-terra` deployment exists on the Foundry resource that
+  staging and production use. Deployment quota: Terra 250K tokens per minute (5.4 had 150K).
+
+## 54. Terra run, relevance rule, LLM_MODEL cleanup
+- First tailoring on Terra: 13.7 s and about $0.06, against 26-33 s and $0.16 with gpt-5.4.
+  Scores 18 of 20 the same. Blurbs shorter and accurate, but several listed facts without
+  connecting them to the requirement.
+- Writer now told to say how the evidence bears on the requirement. Not yet checked with calls.
+- Removed `LLM_MODEL` and `LLM_API_VERSION` from Azure Terraform, CI, the live eval and docs.
+  The app still warns if either is set. AWS (inactive) left as it is.
+- The weekly live eval uses the local registry default, now Luna: it must be deployed on the
+  eval endpoint, and Luna has not been run against its pass mark.

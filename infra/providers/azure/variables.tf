@@ -24,13 +24,8 @@ variable "db_password" {
   type        = string
 }
 
-variable "llm_model" {
-  type    = string
-default = "gpt-5.4"
-}
-
 variable "embedding_model" {
-  description = "Azure AI Foundry deployment name for embeddings. Must be deployed in the same resource as llm_model."
+  description = "Azure AI Foundry deployment name for embeddings. Must be deployed in the tailord-foundry resource."
   type        = string
   default     = "text-embedding-3-small"
 }
@@ -60,12 +55,6 @@ variable "prod_scoring_pipeline" {
     condition     = contains(["combined", "split"], var.prod_scoring_pipeline)
     error_message = "Must be \"combined\" or \"split\"."
   }
-}
-
-variable "llm_api_version" {
-  description = "API version query param for Azure AI endpoints (e.g. 2024-05-01-preview). Leave empty for OpenAI or local."
-  type        = string
-  default     = ""
 }
 
 variable "cloudflare_zone_id" {

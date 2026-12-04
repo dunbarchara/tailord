@@ -173,6 +173,19 @@ Worth adopting once there are users depending on the infrastructure.
 Note: `llm_api_key` and `llm_base_url` are not input variables — Terraform derives them
 directly from the AI Foundry account it creates (`primary_access_key` and `endpoint`).
 
+### Model deployments (Azure AI Foundry, manual)
+
+Terraform creates the `tailord-foundry` account but not its model deployments. Create these in the
+Foundry portal, with deployment names exactly as listed, before deploying a backend that routes to
+them (`backend/llm_models.json`):
+
+| Deployment | Used for |
+|---|---|
+| `gpt-6.1-terra` | every generative task (reasoning effort is set per request) |
+| `text-embedding-3-small` | embeddings |
+
+A rollback to an earlier model needs its deployment to still exist.
+
 ### Step 3a — Upload secrets to Key Vault
 
 After Pass 1 creates the vault, upload all application secrets before running Pass 2.
@@ -237,21 +250,13 @@ The AI Foundry account (`tailord-foundry`) is created by `terraform apply` in st
 Terraform also wires its key into Key Vault and its endpoint URL into the backend Container Apps —
 no manual key retrieval or second apply needed.
 
-The only manual step is deploying the model itself, since pay-per-token serverless deployments
-are not yet supported by the `azurerm` provider:
+The only manual step is deploying the models themselves, since pay-per-token deployments
+are not yet supported by the `azurerm` provider. Create them at [ai.azure.com](https://ai.azure.com)
+in the `tailord-foundry` resource; the list is under "Model deployments" above.
 
-1. Go to [ai.azure.com](https://ai.azure.com) → select the `tailord-foundry` resource
-2. Open **Model catalog** → search for **Phi-4-mini-instruct** → **Deploy as serverless**
-3. Name the deployment **`phi-4-mini`** (must match the `llm_model` Terraform variable)
-
-The deployment spec is tracked at `infra/providers/azure/endpoints/phi4-mini.yaml` — this file
-is the source of truth for which model is deployed.
-
-**Switching models in the future:**
-1. Add a new spec to `infra/providers/azure/endpoints/`
-2. Deploy it via the portal with the new deployment name
-3. Update `llm_model` in Terraform vars and run `terraform apply` (updates the Container App env)
-4. Delete the old deployment via the portal and remove its spec file
+**Switching models:** deploy the new model, add an entry for it to `backend/llm_models.json`
+(and the same entry to `llm_models.dev.json`), route to it there, and deploy the backend. Keep the
+old deployment until the new one has held up. No Terraform change is needed.
 
 ---
 

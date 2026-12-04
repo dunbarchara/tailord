@@ -130,8 +130,9 @@ fixture causes an immediate exit 1.
 
 - Runs on schedule: Mondays at 09:00 UTC
 - Also triggerable manually via GitHub Actions → `workflow_dispatch`
-- Reads secrets: `EVAL_LLM_BASE_URL`, `EVAL_LLM_API_KEY`, `EVAL_LLM_MODEL`,
+- Reads secrets: `EVAL_LLM_BASE_URL`, `EVAL_LLM_API_KEY`,
   `EVAL_EMBEDDING_BASE_URL`, `EVAL_EMBEDDING_API_KEY`
+- Uses the generative default in `llm_models.dev.json`, which must be deployed at that endpoint
 - Uploads `RESULTS.md` as artifact `eval-results-{run_id}`, 90-day retention
 - Does NOT block any deployment
 
@@ -236,8 +237,8 @@ CI will now gate on the new fixture. Its miss counts against the 70% threshold.
 
 ## Workflow: after switching models
 
-The cached scores were recorded against `gpt-5.4-mini`. If you switch `LLM_MODEL` or
-`EMBEDDING_MODEL`:
+The cached scores were recorded against `gpt-5.4-mini`. If you change the model for
+`chunk_matching` in the registry file, or `EMBEDDING_MODEL`:
 
 1. Run `make eval-live` first to see the new model's performance without committing
 2. If performance is acceptable (≥ 70% vector), run `make eval-record`

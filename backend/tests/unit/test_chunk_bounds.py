@@ -127,6 +127,7 @@ def test_the_probe_scores_chunk_answers_on_lines():
 
 def test_the_writer_is_told_to_keep_gaps_out_of_the_blurb():
     assert "Never mention what is missing" in requirement_writing.SYSTEM
+    assert "Say how that evidence bears on this requirement" in requirement_writing.SYSTEM
     # No stock phrase to copy, and no rule about how a blurb opens: both made them formulaic.
     assert "foundation" not in requirement_writing.SYSTEM.lower()
     assert "opening" not in requirement_writing.SYSTEM.lower()

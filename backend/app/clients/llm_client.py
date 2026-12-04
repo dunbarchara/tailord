@@ -1,5 +1,6 @@
 import threading
 from dataclasses import dataclass
+from types import SimpleNamespace
 
 import structlog
 from openai import OpenAI
@@ -134,10 +135,49 @@ def _client_for(spec: ModelSpec) -> OpenAI | JevClient:
     return client
 
 
+def _with_request_settings(client: OpenAI, spec: ModelSpec):
+    """The client as this registry entry uses it: its reasoning effort added to every chat
+    request, and temperature removed if it does not take one. Done here so that no call site
+    can forget; an entry with neither setting gets the plain client."""
+    if spec.reasoning_effort is None and spec.temperature:
+        return client
+
+    def adjusted(call):
+        def create(**kwargs):
+            if not spec.temperature:
+                kwargs.pop("temperature", None)
+            if spec.reasoning_effort is not None:
+                kwargs["reasoning_effort"] = spec.reasoning_effort
+            return call(**kwargs)
+
+        return create
+
+    return SimpleNamespace(
+        chat=SimpleNamespace(
+            completions=SimpleNamespace(
+                create=lambda **kw: adjusted(client.chat.completions.create)(**kw)
+            )
+        ),
+        beta=SimpleNamespace(
+            chat=SimpleNamespace(
+                completions=SimpleNamespace(
+                    parse=lambda **kw: adjusted(client.beta.chat.completions.parse)(**kw)
+                )
+            )
+        ),
+    )
+
+
+def _resolved(spec: ModelSpec, task: TaskName | None) -> ResolvedLLM:
+    client = _client_for(spec)
+    if spec.adapter != "jev":
+        client = _with_request_settings(client, spec)
+    return ResolvedLLM(client=client, model=spec.model, spec=spec, task=task)
+
+
 def resolve_llm(task: TaskName, registry: Registry | None = None) -> ResolvedLLM:
     """Resolve the client and model id for a task via llm_models.json."""
-    spec = resolve_spec(task, registry)
-    return ResolvedLLM(client=_client_for(spec), model=spec.model, spec=spec, task=task)
+    return _resolved(resolve_spec(task, registry), task)
 
 
 def resolve_model(name: str, registry: Registry | None = None) -> ResolvedLLM:
@@ -146,7 +186,7 @@ def resolve_model(name: str, registry: Registry | None = None) -> ResolvedLLM:
     spec = (registry or get_registry()).models.get(name)
     if spec is None:
         raise LookupError(f"model '{name}' is not in the registry")
-    return ResolvedLLM(client=_client_for(spec), model=spec.model, spec=spec, task=None)
+    return _resolved(spec, None)
 
 
 def reset_llm_caches() -> None:

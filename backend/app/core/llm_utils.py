@@ -23,6 +23,7 @@ class LLMCallStats:
     cached_tokens: int
     latency_ms: int
     finish_reason: str | None
+    reasoning_tokens: int = 0  # part of output_tokens, and billed as such
 
 
 class LLMRefusalError(Exception):
@@ -56,6 +57,12 @@ def _format_messages(messages: list[dict]) -> str:
     return "\n\n".join(parts)
 
 
+def _reasoning_tokens(usage) -> int:
+    details = getattr(usage, "completion_tokens_details", None)
+    value = getattr(details, "reasoning_tokens", 0)
+    return value if isinstance(value, int) else 0
+
+
 def _record_stats(
     sink: list[LLMCallStats] | None, usage, finish_reason: str | None, elapsed_s: float
 ) -> None:
@@ -69,6 +76,7 @@ def _record_stats(
             cached_tokens=(getattr(details, "cached_tokens", 0) or 0) if details else 0,
             latency_ms=int(elapsed_s * 1000),
             finish_reason=finish_reason,
+            reasoning_tokens=_reasoning_tokens(usage),
         )
     )
 
@@ -185,6 +193,7 @@ def llm_parse(
         mode=mode.value,
         input_tokens=usage.prompt_tokens,
         output_tokens=usage.completion_tokens,
+        reasoning_tokens=_reasoning_tokens(usage),
         total_tokens=usage.total_tokens,
         cached_tokens=cached_tokens,
         cost_usd=compute_cost_usd(

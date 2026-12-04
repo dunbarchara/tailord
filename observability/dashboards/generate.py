@@ -95,6 +95,18 @@ _PRICING_SQL = """\
         (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 2.50  / 1000000.0
         + COALESCE(cached_tokens,0)                                     * 0.25  / 1000000.0
         + COALESCE(output_tokens,0)                                     * 15.00 / 1000000.0
+      WHEN 'gpt-6.2-sol' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 2.00  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.10  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 10.00 / 1000000.0
+      WHEN 'gpt-6.1-terra' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 1.00  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.05  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 5.00 / 1000000.0
+      WHEN 'gpt-6-luna' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 0.10  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.01  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 0.50 / 1000000.0
       WHEN 'jev-1.14.0' THEN
         COALESCE(input_tokens,0)                                        * 0.042 / 1000000.0
       WHEN 'text-embedding-3-small' THEN
@@ -115,6 +127,18 @@ _PRICING_SQL_ROW = """\
         (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 2.50  / 1000000.0
         + COALESCE(cached_tokens,0)                                     * 0.25  / 1000000.0
         + COALESCE(output_tokens,0)                                     * 15.00 / 1000000.0
+      WHEN 'gpt-6.2-sol' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 2.00  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.10  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 10.00 / 1000000.0
+      WHEN 'gpt-6.1-terra' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 1.00  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.05  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 5.00 / 1000000.0
+      WHEN 'gpt-6-luna' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 0.10  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.01  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 0.50 / 1000000.0
       WHEN 'jev-1.14.0' THEN
         COALESCE(input_tokens,0)                                        * 0.042 / 1000000.0
       WHEN 'text-embedding-3-small' THEN
@@ -135,6 +159,18 @@ _PRICING_SQL_STAT = """\
         (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 2.50  / 1000000.0
         + COALESCE(cached_tokens,0)                                     * 0.25  / 1000000.0
         + COALESCE(output_tokens,0)                                     * 15.00 / 1000000.0
+      WHEN 'gpt-6.2-sol' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 2.00  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.10  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 10.00 / 1000000.0
+      WHEN 'gpt-6.1-terra' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 1.00  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.05  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 5.00 / 1000000.0
+      WHEN 'gpt-6-luna' THEN
+        (COALESCE(input_tokens,0) - COALESCE(cached_tokens,0)) * 0.10  / 1000000.0
+        + COALESCE(cached_tokens,0)                                     * 0.01  / 1000000.0
+        + COALESCE(output_tokens,0)                                     * 0.50 / 1000000.0
       WHEN 'jev-1.14.0' THEN
         COALESCE(input_tokens,0)                                        * 0.042 / 1000000.0
       WHEN 'text-embedding-3-small' THEN
@@ -382,6 +418,18 @@ def llm_observability(c):
                   "        (COALESCE(l.input_tokens,0) - COALESCE(l.cached_tokens,0)) * 2.50  / 1000000.0",
                   "        + COALESCE(l.cached_tokens,0)                              * 0.25  / 1000000.0",
                   "        + COALESCE(l.output_tokens,0)                              * 15.00 / 1000000.0",
+                  "      WHEN 'gpt-6.2-sol' THEN",
+                  "        (COALESCE(l.input_tokens,0) - COALESCE(l.cached_tokens,0)) * 2.00  / 1000000.0",
+                  "        + COALESCE(l.cached_tokens,0)                              * 0.10  / 1000000.0",
+                  "        + COALESCE(l.output_tokens,0)                              * 10.00 / 1000000.0",
+                  "      WHEN 'gpt-6.1-terra' THEN",
+                  "        (COALESCE(l.input_tokens,0) - COALESCE(l.cached_tokens,0)) * 1.00  / 1000000.0",
+                  "        + COALESCE(l.cached_tokens,0)                              * 0.05  / 1000000.0",
+                  "        + COALESCE(l.output_tokens,0)                              * 5.00 / 1000000.0",
+                  "      WHEN 'gpt-6-luna' THEN",
+                  "        (COALESCE(l.input_tokens,0) - COALESCE(l.cached_tokens,0)) * 0.10  / 1000000.0",
+                  "        + COALESCE(l.cached_tokens,0)                              * 0.01  / 1000000.0",
+                  "        + COALESCE(l.output_tokens,0)                              * 0.50 / 1000000.0",
                   "      WHEN 'jev-1.14.0' THEN",
                   "        COALESCE(l.input_tokens,0)                                 * 0.042 / 1000000.0",
                   "      WHEN 'text-embedding-3-small' THEN",

@@ -15,12 +15,14 @@
   "models": {
     "gpt-5.4": { "provider": "foundry", "model": "gpt-5.4" },
     "gpt-5.4-mini": { "provider": "foundry", "model": "gpt-5.4-mini" },
+    "gpt-6.1-terra-none": {"provider": "foundry", "model": "gpt-6.1-terra", "reasoning_effort": "none", "pricing": {"input": 1.0, "cached": 0.05, "output": 5.0}},
+    "gpt-6.1-terra-medium": {"provider": "foundry", "model": "gpt-6.1-terra", "reasoning_effort": "medium", "temperature": false, "pricing": {"input": 1.0, "cached": 0.05, "output": 5.0}},
     "jev-1.14.0": {
       "provider": "typesafe",
       "model": "jev-1.14.0",
       "pricing": { "input": 0.042, "output": 0.0 }
     }
   },
-  "defaults": { "generative": "gpt-5.4", "system_one": "jev-1.14.0" },
-  "tasks": {}
+  "defaults": { "generative": "gpt-6.1-terra-none", "system_one": "jev-1.14.0" },
+  "tasks": { "job_bounds": "gpt-6.1-terra-medium" }
 }

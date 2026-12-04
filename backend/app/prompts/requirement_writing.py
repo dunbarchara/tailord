@@ -47,6 +47,10 @@ for the candidate on this requirement. For a gap, null.
   what is missing.
 - Anchor it to specific evidence (role, project, technology, outcome), never to generic
   platitudes.
+- Say how that evidence bears on this requirement. A list of facts leaves the reader to make the
+  connection: make it for them, in your own words for this requirement. The connection must rest
+  on what the candidate did. Where the experience is related and not the same, say what the two
+  share, and do not say they have done what is asked.
 - Highlight real related experience. You may draw reasonable inferences from it about closely
   related work. Never claim or imply experience they do not have.
 - It must respect the score without overclaiming. For a partial match, describe the related
