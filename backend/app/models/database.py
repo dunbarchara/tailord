@@ -317,6 +317,9 @@ class Tailoring(Base):
     generation_telemetry: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
     # Notion export JSONB. Keys: container_page_id, page_id, page_url, posting_page_id, posting_page_url.
     notion_export: Mapped[dict | None] = mapped_column(JSONB, nullable=True)
+    # The scoring pipeline chosen for this tailoring ("combined" or "split"). Null = follow
+    # settings.scoring_pipeline, so changing the setting still applies to it.
+    scoring_pipeline: Mapped[str | None] = mapped_column(String(10), nullable=True)
     # Model id used per pipeline task. Keys: letter, job_extraction, job_bounds, then
     # chunk_matching, or requirement_classification + requirement_writing (split scoring).
     models: Mapped[dict | None] = mapped_column(JSONB, nullable=True)

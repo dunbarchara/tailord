@@ -35,3 +35,41 @@ Rules:
 USER_TEMPLATE = """JOB PAGE MARKDOWN:
 {markdown}
 """
+
+
+# ── Chunk mode: the page is already split, and the model picks two chunk numbers ──────────
+
+CHUNK_PROMPT_NAME = "job_bounds_chunks"
+
+CHUNK_SYSTEM = """
+You are given a job posting web page, already split into numbered chunks. Identify the first and
+the last chunk of the actual job posting. Everything between them is kept.
+
+The posting contains: company intro, responsibilities, requirements and qualifications,
+skills, benefits, compensation, work policy, and any culture or values sections that are part
+of the posting body.
+
+It excludes:
+- Page navigation, site headers, breadcrumbs, company logo links
+- The page's own title line at the very top (often "Role @ Company" or "Job Application for ...")
+- Application forms (name, email, resume upload, dropdowns)
+- EEO, ITAR and other legal compliance boilerplate
+- "Ready to apply?" and "Powered by ..." footers
+- Voluntary self-identification surveys, cookie banners, language selectors
+
+The posting ends after all substantive content, including compensation ranges and culture or
+values sections that come before the legal block. Keep the whole of such a section: its last
+chunk is the end, not an earlier one. A heading belongs with the chunks under it.
+
+Losing posting content is much worse than keeping extra text. Pay, benefits or work policy
+sometimes appear AFTER legal boilerplate: then the last chunk is after that content, and the
+legal text in between is kept too.
+
+Return only JSON, with no code fences: {"first_chunk": <number or null>, "last_chunk": <number
+or null>}. Use null for first_chunk if the posting starts at the first chunk, and for last_chunk
+if it runs to the last.
+"""
+
+CHUNK_USER_TEMPLATE = """PAGE CHUNKS:
+{chunks}
+"""

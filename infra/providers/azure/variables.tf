@@ -40,6 +40,28 @@ variable "log_level" {
   default = "INFO"
 }
 
+variable "staging_scoring_pipeline" {
+  description = "How the staging backend scores requirements: \"combined\" (one generative call) or \"split\" (Jev decides, a generative model writes)."
+  type        = string
+  default     = "split"
+
+  validation {
+    condition     = contains(["combined", "split"], var.staging_scoring_pipeline)
+    error_message = "Must be \"combined\" or \"split\"."
+  }
+}
+
+variable "prod_scoring_pipeline" {
+  description = "How the production backend scores requirements: \"combined\" (one generative call) or \"split\" (Jev decides, a generative model writes)."
+  type        = string
+  default     = "split"
+
+  validation {
+    condition     = contains(["combined", "split"], var.prod_scoring_pipeline)
+    error_message = "Must be \"combined\" or \"split\"."
+  }
+}
+
 variable "llm_api_version" {
   description = "API version query param for Azure AI endpoints (e.g. 2024-05-01-preview). Leave empty for OpenAI or local."
   type        = string

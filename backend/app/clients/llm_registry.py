@@ -467,15 +467,18 @@ _SPLIT_SCORING_MODEL_KEYS: dict[str, TaskName] = {
 }
 
 
-def active_scoring_pipeline() -> str:
-    """The pipeline a scoring run uses now. "split" exists for vector matching only."""
-    return settings.scoring_pipeline if settings.matching_mode == "vector" else "combined"
+def active_scoring_pipeline(chosen: str | None = None) -> str:
+    """The pipeline a scoring run uses now: the tailoring's own choice if it made one, else the
+    setting. "split" exists for vector matching only."""
+    if settings.matching_mode != "vector":
+        return "combined"
+    return chosen if chosen in ("combined", "split") else settings.scoring_pipeline
 
 
-def generation_models() -> dict[str, str]:
+def generation_models(chosen_pipeline: str | None = None) -> dict[str, str]:
     """Model id per task for a tailoring generation run (stored on Tailoring.models)."""
     keys = dict(_GENERATION_MODEL_KEYS)
-    if active_scoring_pipeline() == "split":
+    if active_scoring_pipeline(chosen_pipeline) == "split":
         del keys["chunk_matching"]
         keys |= _SPLIT_SCORING_MODEL_KEYS
     return {key: resolve_spec(task).model for key, task in keys.items()}

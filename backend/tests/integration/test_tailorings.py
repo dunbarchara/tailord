@@ -415,6 +415,37 @@ def test_rescore_of_an_unscored_requirement_also_shows_it(client, approved_user,
     assert response.json()["should_render"] is True
 
 
+@pytest.mark.parametrize("choice", ["combined", "split", None])
+def test_a_new_tailoring_stores_the_pipeline_it_was_asked_to_use(
+    client, approved_user, db, monkeypatch, choice
+):
+    from app.models.database import Tailoring
+
+    make_experience(db, approved_user)
+    monkeypatch.setattr("app.api.tailorings._finalize_tailoring", lambda *a, **k: None)
+    body = {"company": "Acme", "title": "Engineer", "description": "Build services in Python."}
+    if choice:
+        body["scoring_pipeline"] = choice
+
+    response = client.post("/tailorings", json=body, headers=AUTH_HEADERS)
+
+    assert response.status_code == 200
+    assert db.query(Tailoring).one().scoring_pipeline == choice
+
+
+def test_an_unknown_pipeline_is_refused(client, approved_user):
+    body = {"company": "A", "title": "B", "description": "C", "scoring_pipeline": "other"}
+    assert client.post("/tailorings", json=body, headers=AUTH_HEADERS).status_code == 422
+
+
+def test_debug_info_reports_usage(client, approved_user, db):
+    tailoring = make_tailoring(db, approved_user, make_job(db, approved_user))
+
+    data = client.get(f"/tailorings/{tailoring.id}/debug-info", headers=AUTH_HEADERS).json()
+
+    assert data["usage"]["rows"] == [] and data["usage"]["total_cost_usd"] == 0
+
+
 def test_get_debug_info_not_found(client, approved_user, db):
     import uuid
 

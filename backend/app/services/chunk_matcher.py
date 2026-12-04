@@ -17,11 +17,14 @@ from app.schemas.matching import ChunkMatchBatch, ChunkMatchResult, SplitMatchRe
 from app.services.chunk_display import is_display_ready
 from app.services.chunk_extractor import extract_chunks
 from app.services.job_bounds_detector import (
+    ChunkBounds,
     JobContentBounds,
     apply_bounds,
+    detect_chunk_bounds,
     detect_job_content_bounds,
+    split_chunks,
 )
-from app.services.profile_formatter import format_sourced_profile
+from app.services.profile_formatter import NO_PRONOUNS_LINE, format_sourced_profile
 from app.services.requirement_rules import SEMANTIC_TYPE_RULES, is_lead_in
 from app.services.requirement_scorer import ScoringStats, score_requirement_split
 
@@ -124,6 +127,20 @@ def _stored_semantic_type(chunk) -> str | None:
     return None if chunk.match_score is None else chunk.semantic_type
 
 
+def _pipeline_for_job(db, job_id) -> str:
+    """The scoring pipeline for a job's tailoring: its own choice, else the setting."""
+    from app.models.database import Tailoring
+
+    row = db.query(Tailoring.scoring_pipeline).filter(Tailoring.job_id == job_id).first()
+    chosen = row[0] if row else None
+    return chosen if chosen in ("combined", "split") else settings.scoring_pipeline
+
+
+def _was_forced(chunk) -> bool:
+    classification = getattr(chunk, "classification", None)
+    return isinstance(classification, dict) and bool(classification.get("forced"))
+
+
 def _rescore_state(chunk) -> dict:
     """What the split pipeline needs to know about a stored chunk before rescoring it."""
     pending = _is_pending_first_scoring(chunk)
@@ -133,14 +150,14 @@ def _rescore_state(chunk) -> dict:
     }
 
 
-def _apply_rescore(chunk, match: ChunkMatchResult, now: datetime) -> None:
+def _apply_rescore(chunk, match: ChunkMatchResult, now: datetime, pipeline: str) -> None:
     """Save a new score on an existing chunk. The stored flags and type are kept, so user
     edits survive; a split result may fill in what the chunk does not have yet."""
     split = match if isinstance(match, SplitMatchResult) else None
     # Under split, a plain result means the scoring did not run to completion.
-    still_pending = (
-        split is None and settings.scoring_pipeline == "split" and _is_pending_first_scoring(chunk)
-    )
+    failed_split = split is None and pipeline == "split"
+    still_pending = failed_split and _is_pending_first_scoring(chunk)
+    still_forced = failed_split and _was_forced(chunk)
 
     chunk.match_score = match.score
     chunk.match_rationale = match.rationale
@@ -160,8 +177,11 @@ def _apply_rescore(chunk, match: ChunkMatchResult, now: datetime) -> None:
 
     if split:
         chunk.classification = split.classification
+    elif still_pending:
+        chunk.classification = dict(_PENDING_FIRST_SCORING)
     else:
-        chunk.classification = dict(_PENDING_FIRST_SCORING) if still_pending else None
+        # A forced score stays forced through a failed attempt.
+        chunk.classification = {"pipeline": "split", "forced": True} if still_forced else None
     chunk.enriched_at = now
     chunk.scored_content = chunk.content
 
@@ -190,6 +210,8 @@ def _build_candidate_header(
         lines.append(
             f"Pronouns: {pronouns} — use these when referring to the candidate in third person."
         )
+    elif candidate_name:
+        lines.append(NO_PRONOUNS_LINE)
     parts = []
     if lines:
         parts.append("[CANDIDATE]\n" + "\n".join(lines))
@@ -499,12 +521,13 @@ def _score_chunk_vector(
     pinned_job_chunk_id: str | None = None,
     first_scoring: bool = True,
     stored_type: str | None = None,
+    pipeline: str | None = None,
 ) -> tuple[ChunkMatchResult, list[float]]:
     """
     Score a single job chunk using vector pre-selection.
 
     Embeds chunk_content, retrieves the top-K most similar ExperienceClaims,
-    builds a grouped context block, then scores it with settings.scoring_pipeline:
+    builds a grouped context block, then scores it with `pipeline` (default: the setting):
     "combined" = one LLM call for the score and blurb; "split" = Jev, then a writer.
     Every scoring path goes through here. first_scoring and stored_type only affect "split"
     (see score_requirement_split).
@@ -536,7 +559,7 @@ def _score_chunk_vector(
     logger.debug("top_k_chunks_retrieved", count=len(top_k_chunks))
     result = score_with_claims(
         top_k_chunks,
-        pipeline=settings.scoring_pipeline,
+        pipeline=pipeline or settings.scoring_pipeline,
         candidate_header=candidate_header,
         chunk_content=chunk_content,
         chunk_type=chunk_type,
@@ -649,7 +672,7 @@ def enrich_job_chunks(
     pronouns: str | None = None,
     user_id: uuid.UUID | None = None,
     candidate_name: str | None = None,
-    precomputed_bounds: JobContentBounds | None = None,
+    precomputed_bounds: JobContentBounds | ChunkBounds | None = None,
 ) -> None:
     """
     Background task: extract chunks from job markdown, match against candidate profile,
@@ -678,24 +701,23 @@ def enrich_job_chunks(
 
         # Use pre-computed bounds if provided (set by _finalize_tailoring as a named stage);
         # otherwise detect bounds here (e.g. during refresh or standalone calls).
-        bounds = (
-            precomputed_bounds
-            if precomputed_bounds is not None
-            else detect_job_content_bounds(job_markdown)
-        )
-        pre_seg, core_seg, post_seg = apply_bounds(job_markdown, bounds)
-        logger.info(
-            "job_bounds_applied",
-            job_id=str(job_id),
-            has_pre=bool(pre_seg.strip()),
-            has_post=bool(post_seg.strip()),
-        )
-
-        pre_raw = extract_chunks(pre_seg) if pre_seg.strip() else []
-        post_raw = extract_chunks(post_seg) if post_seg.strip() else []
+        bounds = precomputed_bounds
+        if bounds is None:
+            detect = (
+                detect_chunk_bounds
+                if settings.job_bounds_mode == "chunks"
+                else detect_job_content_bounds
+            )
+            bounds = detect(job_markdown)
 
         t0 = time.perf_counter()
-        chunks = extract_chunks(core_seg)
+        if isinstance(bounds, ChunkBounds):
+            pre_raw, chunks, post_raw = split_chunks(extract_chunks(job_markdown), bounds)
+        else:
+            pre_seg, core_seg, post_seg = apply_bounds(job_markdown, bounds)
+            pre_raw = extract_chunks(pre_seg) if pre_seg.strip() else []
+            post_raw = extract_chunks(post_seg) if post_seg.strip() else []
+            chunks = extract_chunks(core_seg)
         logger.info(
             "chunks_extracted",
             job_id=str(job_id),
@@ -724,6 +746,7 @@ def enrich_job_chunks(
 
         # Determine effective mode
         use_vector = settings.matching_mode == "vector" and user_id is not None
+        pipeline = _pipeline_for_job(db, job_id)
         if settings.matching_mode == "vector" and user_id is None:
             logger.warning(
                 "enrich_job_chunks: MATCHING_MODE=vector but user_id not provided"
@@ -778,6 +801,7 @@ def enrich_job_chunks(
                     candidate_header,
                     k,
                     prompt_name=prompt.PROMPT_NAME_VECTOR_BATCH,
+                    pipeline=pipeline,
                 )
 
             executor = ThreadPoolExecutor(max_workers=settings.chunk_scorer_concurrency)
@@ -968,7 +992,7 @@ def enrich_job_chunks(
         # Persist JobChunk rows. In vector mode, pre-populate embeddings so
         # embed_job_chunks at the end skips chunks already embedded.
         now = datetime.now(timezone.utc)
-        use_split = use_vector and settings.scoring_pipeline == "split"
+        use_split = use_vector and pipeline == "split"
         for chunk, match in all_results:
             match = resolve_chunk_flags(match)
             semantic_type = match.semantic_type
@@ -1113,6 +1137,7 @@ def re_enrich_single_chunk(
             return
 
         use_vector = settings.matching_mode == "vector" and user_id is not None
+        pipeline = _pipeline_for_job(db, chunk.job_id) if use_vector else "combined"
 
         if use_vector:
             from app.services.profile_formatter import compute_profile_signals
@@ -1127,9 +1152,10 @@ def re_enrich_single_chunk(
                 user_id,
                 candidate_header,
                 k,
-                force_score=force_score,
+                force_score=force_score or _was_forced(chunk),
                 prompt_name=prompt.PROMPT_NAME_VECTOR_SINGLE,
                 pinned_job_chunk_id=chunk_id,
+                pipeline=pipeline,
                 **_rescore_state(chunk),
             )
             # Opportunistically update the chunk's embedding if it was missing
@@ -1172,7 +1198,7 @@ def re_enrich_single_chunk(
             )
 
         old_score = chunk.match_score
-        _apply_rescore(chunk, match, datetime.now(timezone.utc))
+        _apply_rescore(chunk, match, datetime.now(timezone.utc), pipeline)
         db.commit()
 
         logger.info(
@@ -1227,6 +1253,7 @@ def refresh_job_chunks(
             return
 
         use_vector = settings.matching_mode == "vector" and user_id is not None
+        pipeline = _pipeline_for_job(db, job_id) if use_vector else "combined"
 
         result_map: dict[str, ChunkMatchResult] = {}
         error_count = 0
@@ -1251,6 +1278,8 @@ def refresh_job_chunks(
                     candidate_header,
                     k,
                     prompt_name=prompt.PROMPT_NAME_VECTOR_BATCH,
+                    force_score=_was_forced(chunk),
+                    pipeline=pipeline,
                     **_rescore_state(chunk),
                 )
 
@@ -1393,7 +1422,7 @@ def refresh_job_chunks(
             match = result_map.get(str(chunk.id))
             if match is None:
                 continue
-            _apply_rescore(chunk, match, now)
+            _apply_rescore(chunk, match, now, pipeline)
 
         db.commit()
 

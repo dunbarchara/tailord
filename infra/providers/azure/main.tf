@@ -297,6 +297,10 @@ resource "azurerm_container_app" "backend_prod" {
         name  = "AMP_ENDPOINT"
         value = local.amp_otlp_endpoint
       }
+      env {
+        name  = "SCORING_PIPELINE"
+        value = var.prod_scoring_pipeline
+      }
     }
   }
 
@@ -487,6 +491,10 @@ resource "azurerm_container_app" "backend_staging" {
       env {
         name  = "AMP_ENDPOINT"
         value = local.amp_otlp_endpoint
+      }
+      env {
+        name  = "SCORING_PIPELINE"
+        value = var.staging_scoring_pipeline
       }
     }
   }

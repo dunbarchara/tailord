@@ -370,3 +370,82 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
 - On the saved 200 results the rules change exactly two requirements, both labelled not scored.
   Breaking each rule on purpose makes the new tests fail.
 - Not caught: a plain label without a colon ("Your responsibilities").
+
+## 43. Phase 5 preparation
+- Terraform: `staging_scoring_pipeline` and `prod_scoring_pipeline` variables (default `combined`)
+  set `SCORING_PIPELINE` on each backend. `terraform validate` passes; not planned or applied.
+- Prepared a local end-to-end run through the API routes on a throwaway database with the mock
+  candidate and three mock postings (a fit, a partial fit, a mismatch): create, gap answer,
+  rescore, forced score, refresh with a user-hidden item, debug view. Setup ran without model
+  calls. Estimate with `gpt-5.4` for every generative task, as in production: about $0.60.
+  The paid run is waiting for approval.
+
+## 44. Phase 5: local end-to-end run
+- Approved cap $1.00; spent $0.49. Three mock tailorings with `gpt-5.4` for every generative
+  task, then gap answer, rescore, forced score, refresh with a user-hidden item and debug view.
+  All ready, no scoring errors, flags kept, split model ids recorded. 30-38 s and about
+  $0.12-0.15 per tailoring. Of the $0.49: writing $0.29, gap and partial questions $0.14,
+  letter $0.05, Jev under $0.01.
+- Found: with no saved pronouns, 31 of 32 blurbs and one letter called the candidate "he". The
+  candidate block now says pronouns were not provided and to use they/them. This also affects
+  the combined pipeline and the letter. Not yet re-checked with a real model.
+- Found: a refresh rescored a forced item without force and removed its score. Fixed.
+
+## 45. Default to Jev, and a choice per tailoring
+- `scoring_pipeline` now defaults to `split`; Terraform staging and prod default to `split` too.
+  Merging to `main` therefore turns it on in both. Merge after the local check.
+- `tailorings.scoring_pipeline` (new column) holds a per-tailoring choice; null follows the
+  setting. All four scoring paths read it. The new-tailoring page offers it with `?debug=1`.
+- The debug tab shows cost and time: totals, and calls by kind and model from the call log.
+- Tests that drive the combined path now say so. 956 passed; frontend lint and build passed.
+
+## 46. Faster tailoring creation (both pipelines)
+- Compared one tailoring per flow locally (`gpt-5.4-mini`). Scoring calls took 4.8 s with Jev
+  and 6.1 s combined; after them, 16 unscored lines were embedded one at a time (4.9 s), and gap
+  and partial questions were asked one at a time (13.3 s and 8.6 s).
+- Job chunk embeddings now go in batches of up to 64 per request, falling back to one at a time
+  if a batch fails.
+- Gap and partial questions now run 4 at a time (`gap_question_concurrency`). A question turned
+  away for the rate limit is asked again on its own afterwards.
+- Chunk scoring still runs 8 at a time and a rate-limited requirement still shows as a scoring
+  error: watch for that with `gpt-5.4`. Not yet timed with real calls.
+
+## 47. Follow-ups from comparing the two flows with gpt-5.4
+- Both flows cut a posting paragraph mid-way or dropped different header blocks: the bounds step
+  quotes the first and last words, and the model's choice varies. Not caused by scoring.
+- Every partial blurb in both flows named what the candidate was missing (8 of 8, 10 of 10),
+  which a public view shows. The Jev writer is now told to say only what the candidate brings
+  and not to open with "<name> brings". The combined prompt is unchanged: it is being retired,
+  and changing it makes the offline gate stale until a paid re-recording. Not yet checked with
+  real calls.
+- Built chunk-based bounds behind `job_bounds_mode` (default `anchors`): split first, then the
+  model picks the first and last chunk. Added `chunks:*` and `jev-chunk-edges` to the
+  job_bounds probe. Not benchmarked yet (estimate $0.15).
+- Torn company paragraphs: of 31, Jev scores 17; P(not scored) for those runs from 0.05 to 0.43.
+  A cut at 0.3 would drop 4. The labels cannot judge this (they never score a company
+  description), so it is a product choice. Not built.
+- Tests no longer read model overrides from the developer's `backend/.env`.
+
+## 48. Chunk bounds benchmarked and turned on
+- First run: far fewer lines lost than anchors, but it cut pay that follows legal text on two
+  pages and kept page title and logo lines. Not turned on.
+- Revised two points of the prompt, re-ran the gpt-5.4 arm: exact 19/30 against 14, lost 46
+  against 72 (all page header blocks), junk 5 against 6, all pay lines kept. Tuned on the same
+  pages. About $0.19 of the $0.22 cap. `job_bounds_mode` now defaults to `chunks`.
+- Linked logo images are no longer shown as posting content.
+- Company paragraphs: decided to keep scoring them partial or strong where Jev does (they can
+  be a real surface for showing shared values). Later idea, not for now: have Jev say whether a
+  chunk is about values or technical requirements, and tell the writer.
+
+## 49. Blurb openings and the strong threshold
+- The opening rule added for the Jev writer made 13 of 15 blurbs start "At ...", often assuming
+  the reader already knew the project. Removed, with no replacement: the legacy prompt opens
+  with the name and introduces context without being told. The rule against naming gaps stays
+  (0 of 10 partial blurbs named one, against 5 of 6 legacy).
+- The writer prompt suggested "a foundation" twice and 9 of 10 partial blurbs used the word.
+  Removed.
+- Strong threshold lowered from 0.8 to 0.7. The four answers it had lowered in the latest run
+  had probabilities 0.49, 0.58, 0.62 and 0.68, so 0.7 would have lowered them too.
+- Not yet checked with real calls.
+- Then set to 0.6: of the four, the 0.62 and 0.68 ones stay strong; 0.49 and 0.58 stay partial.
+  On the 478 mock requirements: 85 strong match their label, 23 do not.

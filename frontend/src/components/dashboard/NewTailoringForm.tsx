@@ -48,10 +48,20 @@ const plainInputCls =
 const submitBtnCls =
   'inline-flex items-center justify-center gap-2 h-9 px-4 rounded-[10px] text-sm font-normal tracking-[-0.1px] bg-zinc-950 dark:bg-white text-white dark:text-zinc-950 hover:opacity-90 transition-opacity disabled:bg-surface-base dark:disabled:bg-surface-overlay disabled:text-text-disabled disabled:cursor-not-allowed disabled:hover:opacity-100';
 
+// Empty = the server's setting. A choice is stored on the tailoring, so its rescores use it too.
+const SCORING_FLOWS = [
+  { value: '', label: 'Server default', hint: 'Whatever SCORING_PIPELINE is set to.' },
+  { value: 'split', label: 'Jev + generative', hint: 'Jev scores; a generative model writes.' },
+  { value: 'combined', label: 'All generative (legacy)', hint: 'One generative call scores and writes.' },
+] as const;
+
+type ScoringFlow = (typeof SCORING_FLOWS)[number]['value'];
+
 /* ─── Component ──────────────────────────────────────────────────────────── */
 
-export function NewTailoringForm() {
+export function NewTailoringForm({ debug = false }: { debug?: boolean }) {
   const router = useRouter();
+  const [scoringFlow, setScoringFlow] = useState<ScoringFlow>('');
   const [url, setUrl] = useState('');
   const [formState, setFormState] = useState<FormState>('idle');
   const [errorMessage, setErrorMessage] = useState('');
@@ -118,6 +128,7 @@ export function NewTailoringForm() {
           company: company.trim() || undefined,
           title: position.trim() || undefined,
           description: description.trim() || undefined,
+          scoring_pipeline: debug && scoringFlow ? scoringFlow : undefined,
           ...extraBody,
         }),
       });
@@ -166,7 +177,7 @@ export function NewTailoringForm() {
               return next;
             });
             const payload = JSON.parse(data);
-            router.push(`/dashboard/tailorings/${payload.id}`);
+            router.push(`/dashboard/tailorings/${payload.id}${debug ? '?debug=1' : ''}`);
             router.refresh();
             return;
           } else if (event === 'parse_warning') {
@@ -411,6 +422,32 @@ export function NewTailoringForm() {
                       </div>
                     )}
                   </div>
+
+                  {debug && (
+                    <fieldset
+                      disabled={isProcessing}
+                      className="rounded-xl border border-border-default bg-surface-base p-4 space-y-2 disabled:opacity-50"
+                    >
+                      <legend className="px-1 text-xs font-medium text-text-secondary">
+                        Scoring flow (debug)
+                      </legend>
+                      {SCORING_FLOWS.map((flow) => (
+                        <label
+                          key={flow.label}
+                          className="grid grid-cols-[auto_1fr] items-center gap-x-2 text-sm cursor-pointer"
+                        >
+                          <input
+                            type="radio"
+                            name="scoring-flow"
+                            checked={scoringFlow === flow.value}
+                            onChange={() => setScoringFlow(flow.value)}
+                          />
+                          <span className="text-text-primary">{flow.label}</span>
+                          <span className="col-start-2 text-xs text-text-tertiary">{flow.hint}</span>
+                        </label>
+                      ))}
+                    </fieldset>
+                  )}
 
                   {/* Processing phases */}
                   {isProcessing && (

@@ -11,6 +11,9 @@ interface DebugInfo {
   model: string | null;
   matching_mode: 'vector' | 'llm' | null;
   scoring_pipeline: 'combined' | 'split' | 'mixed';
+  requested_pipeline: 'combined' | 'split' | null;
+  scoring_ms: number | null;
+  usage: Usage;
   generation_duration_ms: number | null;
   detect_bounds_ms: number | null;
   chunk_batch_count: number | null;
@@ -27,6 +30,23 @@ interface DebugInfo {
   tailoring_system_prompt: string | null;
   gap_analysis: GapAnalysis | null;
   gap_analysis_system_prompt: string | null;
+}
+
+interface UsageRow {
+  prompt_name: string;
+  model: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  latency_ms: number;
+}
+
+interface Usage {
+  rows: UsageRow[];
+  creation_cost_usd: number;
+  total_cost_usd: number;
+  has_unpriced_calls: boolean;
 }
 
 interface DebugPanelProps {
@@ -127,6 +147,77 @@ function scoringPrompts(info: DebugInfo): { label: string; text: string }[] {
   return prompts.filter((p): p is { label: string; text: string } => !!p.text);
 }
 
+/* ─── Cost and time ──────────────────────────────────────────────────────── */
+
+const seconds = (ms: number | null) =>
+  ms == null ? '—' : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+const dollars = (usd: number) => `$${usd.toFixed(4)}`;
+
+function usageFacts(info: DebugInfo): [string, string][] {
+  return [
+    ['Cost to create', dollars(info.usage.creation_cost_usd)],
+    ['All logged calls', dollars(info.usage.total_cost_usd)],
+    ['Time to create', seconds(info.generation_duration_ms)],
+    ['Scoring + embedding phase', seconds(info.scoring_ms)],
+  ];
+}
+
+const USAGE_COLUMNS = ['Call', 'Model', 'Calls', 'Tokens in', 'Tokens out', 'Cost', 'Summed call time'];
+
+function usageCells(r: UsageRow): (string | number)[] {
+  return [r.prompt_name, r.model, r.calls, r.input_tokens, r.output_tokens, dollars(r.cost_usd), seconds(r.latency_ms)];
+}
+
+function usageMarkdown(info: DebugInfo): string {
+  return [
+    `Scoring: ${info.scoring_pipeline}`,
+    ...usageFacts(info).map(([label, value]) => `${label}: ${value}`),
+    '',
+    `| ${USAGE_COLUMNS.join(' | ')} |`,
+    `|${USAGE_COLUMNS.map(() => '---').join('|')}|`,
+    ...info.usage.rows.map(r => `| ${usageCells(r).join(' | ')} |`),
+  ].join('\n');
+}
+
+function UsageTable({ info }: { info: DebugInfo }) {
+  return (
+    <div className="rounded-xl border border-border-default bg-surface-base p-4 space-y-4">
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {usageFacts(info).map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-text-tertiary">{label}</dt>
+            <dd className="text-sm font-mono text-text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs text-text-secondary">
+          <thead className="text-text-tertiary">
+            <tr>
+              {USAGE_COLUMNS.map(h => (
+                <th key={h} className="text-left font-medium py-1 pr-3">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="font-mono">
+            {info.usage.rows.map(r => (
+              <tr key={`${r.prompt_name}-${r.model}`} className="border-t border-border-subtle">
+                {usageCells(r).map((cell, i) => (
+                  <td key={USAGE_COLUMNS[i]} className="py-1 pr-3">{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-text-tertiary">
+        Calls run in parallel, so summed call time is more than the wait.
+        {info.usage.has_unpriced_calls && ' Some calls have no price and count as $0.'}
+      </p>
+    </div>
+  );
+}
+
 /* ─── Component ──────────────────────────────────────────────────────────── */
 
 export function DebugPanel({ tailoringId, chunksData, chunksError, title, company, jobUrl }: DebugPanelProps) {
@@ -194,14 +285,13 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
               </span>
             </div>
           )}
-          {debugInfo.scoring_pipeline !== 'combined' && (
-            <div className="flex items-center gap-1.5">
-              <span className="text-xs text-text-tertiary">Scoring</span>
-              <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium bg-surface-overlay border border-border-subtle text-text-secondary">
-                {debugInfo.scoring_pipeline}
-              </span>
-            </div>
-          )}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-text-tertiary">Scoring</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium bg-surface-overlay border border-border-subtle text-text-secondary">
+              {debugInfo.scoring_pipeline}
+              {debugInfo.requested_pipeline ? ' (chosen)' : ''}
+            </span>
+          </div>
           {debugInfo.generation_duration_ms != null && (
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-text-tertiary">Generation</span>
@@ -259,6 +349,12 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
             )}
           </div>
         </div>
+      )}
+
+      {debugInfo && (
+        <DebugSection label="Cost and Time" onCopy={() => usageMarkdown(debugInfo)}>
+          <UsageTable info={debugInfo} />
+        </DebugSection>
       )}
 
       {/* Chunk Analysis */}
@@ -365,6 +461,9 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
             label="Full Debug Dump"
             onCopy={() => [
               header,
+              '',
+              '## Cost and Time',
+              usageMarkdown(debugInfo),
               '',
               '## Formatted Profile',
               debugInfo.formatted_profile,

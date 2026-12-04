@@ -6,6 +6,8 @@ frozen markdown, scored on non-blank lines against each bounds label source:
     anchors    production's prompt and `apply_bounds` on a generative model
     jev-lines  Jev: one keep/drop question per non-blank line, one request per posting
     jev-edges  Jev: two questions per posting, "which line is first" and "which is last"
+    chunks     production's chunk mode: split first, a generative model picks two chunk numbers
+    jev-chunk-edges  Jev: "which chunk is first" and "which is last"
 
     uv run python -m evals.probes.job_bounds                    # dry run: estimate only
     uv run python -m evals.probes.job_bounds --max-spend 0.20   # paid run under a cap
@@ -25,7 +27,14 @@ from app.clients.jev_client import MAX_CHOICES, choice_question
 from app.clients.llm_client import resolve_model
 from app.core.llm_utils import LLMCallStats, llm_parse_with_retry
 from app.prompts import job_bounds as prompt
-from app.services.job_bounds_detector import JobContentBounds, apply_bounds
+from app.services.chunk_extractor import extract_chunks
+from app.services.job_bounds_detector import (
+    ChunkBounds,
+    JobContentBounds,
+    apply_bounds,
+    chunk_bounds_messages,
+    numbered_chunks,
+)
 from evals.runner import RESULTS_DIR, cost_usd, price_for
 from evals.schema import item_id
 from evals.stages import MARKDOWN_PATH, numbered
@@ -35,7 +44,7 @@ from evals.tokens import count_tokens
 SCORER = "jev-1.14.0"
 # gpt-5.4 is what staging and production route job_bounds to.
 ANCHOR_MODELS = ("gpt-5.4-mini", "gpt-5.4")
-JEV_ARMS = ("jev-lines", "jev-edges")
+JEV_ARMS = ("jev-lines", "jev-edges", "jev-chunk-edges")
 LABEL_SOURCES = ("silver_sonnet-5-5", "silver_opus-5-5", "agreed")
 OUT_DIR = RESULTS_DIR / "job_bounds"
 
@@ -91,8 +100,22 @@ def best_span(keep_probability: dict[int, float]) -> set[int]:
     return set(lines[slice(*best)])
 
 
+def chunk_span_lines(markdown: str, first: int | None, last: int | None) -> set[int]:
+    """The non-blank lines from the first line of chunk `first` to the last of chunk `last`.
+    Picking the first or the last chunk cuts nothing at that end, as in the app, so lines too
+    short to be chunks there count as kept."""
+    chunks = extract_chunks(markdown)
+    start = chunks[first - 1].first_line if first and first > 1 else 1
+    end = chunks[last - 1].last_line if last and last < len(chunks) else len(markdown.splitlines())
+    return {n for n in content_lines(markdown) if start <= n <= end}
+
+
 def kept_lines(arm: str, markdown: str, output: dict) -> set[int]:
     lines = content_lines(markdown)
+    if arm.startswith("chunks:"):
+        return chunk_span_lines(markdown, output["first_chunk"], output["last_chunk"])
+    if arm == "jev-chunk-edges":
+        return chunk_span_lines(markdown, output["first"], output["last"])
     if arm == "jev-lines":
         return best_span({int(n): p for n, p in output["keep_probability"].items()})
     if arm == "jev-edges":
@@ -117,6 +140,21 @@ def score(kept: set[int], truth: set[int]) -> dict:
 
 
 def jev_request(arm: str, markdown: str) -> tuple[str, dict]:
+    if arm == "jev-chunk-edges":
+        chunks = extract_chunks(markdown)
+        if len(chunks) > MAX_CHOICES:
+            raise ValueError(f"jev-chunk-edges takes at most {MAX_CHOICES} chunks")
+        options = {str(n): None for n in range(1, len(chunks) + 1)}
+        state = "A job posting web page, split into numbered chunks:\n" + numbered_chunks(chunks)
+        return state, choice_question(
+            f"Which chunk number is the first chunk of the job posting? {RULES}",
+            options,
+            question_id="first",
+        ) | choice_question(
+            f"Which chunk number is the last chunk of the job posting? {RULES}",
+            options,
+            question_id="last",
+        )
     lines = content_lines(markdown)
     state = (
         f"A job posting web page converted to markdown, with line numbers:\n{numbered(markdown)}"
@@ -153,11 +191,18 @@ def arm_name(model: str) -> str:
 
 
 def all_arms() -> list[str]:
-    return [arm_name(m) for m in ANCHOR_MODELS] + list(JEV_ARMS)
+    chunk_arms = [f"chunks:{m}" for m in ANCHOR_MODELS]
+    return [arm_name(m) for m in ANCHOR_MODELS] + chunk_arms + list(JEV_ARMS)
 
 
 def model_of(arm: str) -> str:
-    return SCORER if arm in JEV_ARMS else arm.removeprefix("anchors:")
+    return SCORER if arm in JEV_ARMS else arm.split(":", 1)[1]
+
+
+def messages_for(arm: str, markdown: str) -> list[dict]:
+    if arm.startswith("chunks:"):
+        return chunk_bounds_messages(extract_chunks(markdown))
+    return anchor_messages(markdown)
 
 
 def estimate(arm: str, markdown: str) -> float:
@@ -169,7 +214,7 @@ def estimate(arm: str, markdown: str) -> float:
         tokens_in = sum(per_request + count_tokens(json.dumps(q)) for q in questions.values())
         tokens_out = 0
     else:
-        tokens_in = sum(count_tokens(m["content"]) for m in anchor_messages(markdown)) + 10
+        tokens_in = sum(count_tokens(m["content"]) for m in messages_for(arm, markdown)) + 10
         tokens_out = ANCHOR_OUTPUT_TOKENS
     cost = cost_usd(price_for(model_of(arm)), tokens_in, tokens_out)
     if cost is None:
@@ -178,7 +223,7 @@ def estimate(arm: str, markdown: str) -> float:
 
 
 def request_hash(arm: str, markdown: str) -> str:
-    request = jev_request(arm, markdown) if arm in JEV_ARMS else anchor_messages(markdown)
+    request = jev_request(arm, markdown) if arm in JEV_ARMS else messages_for(arm, markdown)
     return hashlib.sha256(canonical([model_of(arm), request]).encode()).hexdigest()[:12]
 
 
@@ -204,8 +249,8 @@ def call(arm: str, markdown: str) -> dict:
         parsed = llm_parse_with_retry(
             resolved.client,
             resolved.model,
-            anchor_messages(markdown),
-            response_model=JobContentBounds,
+            messages_for(arm, markdown),
+            response_model=ChunkBounds if arm.startswith("chunks:") else JobContentBounds,
             temperature=prompt.TEMPERATURE,
             max_retries=1,
             prompt_name="eval_job_bounds",

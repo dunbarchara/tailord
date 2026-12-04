@@ -31,6 +31,12 @@ _MONTH_ABBR = {
 }
 
 
+# Said in the candidate block when no pronouns are saved: a name is not evidence of them.
+NO_PRONOUNS_LINE = (
+    "Pronouns: not provided — use they/them. Never infer pronouns or gender from the name."
+)
+
+
 def parse_duration_date(token: str) -> date | None:
     """Parse a single date token from a duration string into a date object."""
     t = token.strip().lower()
@@ -272,6 +278,8 @@ def format_sourced_profile(
             candidate_lines.append(
                 f"Pronouns: {pronouns} — use these when referring to the candidate in third person."
             )
+        else:
+            candidate_lines.append(NO_PRONOUNS_LINE)
         sections.append("[CANDIDATE]\n" + "\n".join(candidate_lines))
 
     signals = compute_profile_signals(sourced_profile)

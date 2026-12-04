@@ -232,7 +232,7 @@ def test_rescore_asks_only_for_the_score_and_keeps_the_stored_type(models):
 
 @pytest.mark.parametrize(
     "probability,expected,adjusted_from",
-    [(0.95, 2, None), (0.8, 2, None), (0.79, 1, 2), (0.5, 1, 2)],
+    [(0.95, 2, None), (0.6, 2, None), (0.59, 1, 2), (0.5, 1, 2)],
 )
 @pytest.mark.parametrize("path", ["first", "rescore", "forced"])
 def test_a_strong_answer_that_is_not_sure_is_scored_partial_and_written_as_partial(
@@ -259,7 +259,7 @@ def test_confidence_adjustment_comes_before_the_type_rules(models):
     """A sure-looking strong answer on pay is still not scored; an unsure one on a company
     description still stops being a gap or partial correctly."""
     models.jev.choices.update(match_score="2", semantic_type="compensation")
-    models.jev.probabilities["match_score"] = {"2": 0.6, "1": 0.4}
+    models.jev.probabilities["match_score"] = {"2": 0.5, "1": 0.5}
 
     result = _score()
 
@@ -414,6 +414,7 @@ def test_new_tailoring_content_filter_is_not_retried(models):
 def _stored_chunk(**kwargs):
     fields = {
         "id": uuid.uuid4(),
+        "job_id": uuid.uuid4(),
         "chunk_type": "bullet",
         "section": "Requirements",
         "content": "Python",
@@ -678,3 +679,28 @@ def test_a_forced_score_is_still_given_for_a_lead_in(models):
     result = _score(force_score=True, lead_in=True)
 
     assert result.score == 1  # the user asked for it
+
+
+@pytest.mark.parametrize("path", [_refresh, _rescore])
+def test_a_forced_score_stays_forced_when_rescored(models, path):
+    models.jev.choices.update(match_score="1", semantic_type="role_description")
+    chunk = _stored_chunk(
+        semantic_type="role_description",
+        content="Key job responsibilities",
+        classification={"pipeline": "split", "forced": True},
+    )
+
+    path(chunk)
+
+    assert "-1" not in models.jev.calls[0].questions["match_score"]["criteria"]
+    assert chunk.match_score == 1
+    assert chunk.classification["forced"] is True
+
+
+def test_a_forced_score_stays_forced_through_a_failed_refresh(models):
+    models.jev.error = JevConnectionError("down")
+    chunk = _stored_chunk(classification={"pipeline": "split", "forced": True})
+
+    _refresh(chunk)
+
+    assert chunk.classification == {"pipeline": "split", "forced": True}

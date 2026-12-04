@@ -44,7 +44,7 @@ sets the "Requirement / Not a req." toggle. Today a company description can ther
 count as a strong match while marked as not a requirement, and refresh never updates it.
 
 - **Err toward the lower score when Jev is split.** Jev's answer comes with a probability per
-  score. A "strong" answer needs a probability of at least 0.8, otherwise it is stored as partial
+  score. A "strong" answer needs a probability of at least 0.6 (0.8 until 2026-12-03), otherwise it is stored as partial
   (`STRONG_MIN_PROBABILITY` in `requirement_rules.py`). It applies before the type rules, to
   every scoring (first, rescore, forced), and the raw answer is kept with `adjusted_from`. The
   partial-against-gap equivalent exists but is switched off (`PARTIAL_MAX_GAP_PROBABILITY`):
@@ -96,6 +96,8 @@ three (median difference 0.02), so one number serves first scoring and rescoring
   underclaims rise from 21 to 34; accuracy stays about the same (78.5% to 78.2%). Correct strong
   answers have a median probability of 0.97; wrong ones sit between 0.4 and 0.9. Held out (the 278
   requirements outside the 200 sample) the direction is the same.
+- **Lowered to 0.6 on 2026-12-03** after real tailorings read as too cautious: on the 478, 85
+  strong answers match their label and 23 do not.
 - **Partial against gap: no rule.** A partial answer's own probability is the same whether it is
   right or wrong (median 0.58 and 0.60). Demoting on the probability of gap at 0.4 fixes 5 and
   wrongly demotes 4; at 0.3 it fixes 12 and demotes 22. A wrongly demoted partial also loses a
@@ -186,7 +188,12 @@ Details settled while building:
 - [ ] Extend the offline CI gate to the split path (recording its cache is also a paid step).
 
 ### 5. Rollout
-- [ ] Run `split` locally on a few tailorings end to end, including a gap answer and a rescore.
+- [x] Ran `split` locally end to end (3 mock tailorings, gap answer, rescore, forced score,
+      refresh, debug view): about $0.49, no failures. Found and fixed: pronouns guessed from the
+      name when none are saved, and a refresh undoing a forced score.
+- [x] `split` is the default (code and Terraform). A tailoring can choose its pipeline at
+      creation (`/dashboard/tailorings/new?debug=1`); the debug tab shows cost and time.
+- [ ] Check in the local app: both flows on the same posting, and the debug tab.
 - [ ] Turn on in staging, check, then production. Record the baseline results in `planning/results/`.
 - [ ] Remove the `combined` path later, as its own change.
 

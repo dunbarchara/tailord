@@ -22,11 +22,12 @@ SEMANTIC_TYPE_RULES: dict[str, tuple[bool | None, bool | None]] = {
 
 # `split`: Jev's answer to the score question comes with a probability for each option. A
 # "strong" answer whose probability is below this is split with a lower score, and we err toward
-# the lower one: a platform that advocates must not overstate experience. Chosen on the 478 mock
-# requirements (planning/results/pipelines.md): 0.8 removes most strong answers that were wrong
-# and costs some that were right, which show as partial. It applies whatever the request asked
-# (the probabilities hardly differ between asking one question and three).
-STRONG_MIN_PROBABILITY = 0.8
+# the lower one: a platform that advocates must not overstate experience. On the 478 mock
+# requirements, 0.6 keeps 85 strong answers that match their label and 23 that do not (0.8: 79
+# and 11; no threshold: 92 and 35). Lowered from 0.8 after real tailorings read as too cautious.
+# It applies whatever the request asked (the probabilities hardly differ between asking one
+# question and three).
+STRONG_MIN_PROBABILITY = 0.6
 
 # The same idea for partial against gap would be a ceiling on the probability Jev gives to gap.
 # The data did not support one (it demotes about as many real partials as it corrects), so it is
@@ -34,7 +35,7 @@ STRONG_MIN_PROBABILITY = 0.8
 PARTIAL_MAX_GAP_PROBABILITY: float | None = None
 
 # Bump when a rule changes what the split pipeline stores: comparison results are kept per version.
-RULES_VERSION = 2
+RULES_VERSION = 4
 
 # `split`: a short line ending in a colon ("Minimum Qualifications:", "We're looking for someone
 # who has:") only introduces the items that follow, so there is nothing in it to score. Longer

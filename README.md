@@ -148,6 +148,7 @@ The Azurite account key above is the well-known public default shipped with ever
 | `LLM_API_KEY` | backend | LLM API key (omit for local models) |
 | `LLM_MODEL` | backend | Model name (`gpt-4o-mini`, `qwen2.5-72b`, etc.) |
 | `TYPESAFE_API_KEY` | backend | TypeSafe (Jev) API key; required at startup |
+| `SCORING_PIPELINE` | backend | `split` (default: Jev scores, a generative model writes) or `combined` (legacy) |
 | `STORAGE_PROVIDER` | backend | `azure` or `aws` |
 
 ---

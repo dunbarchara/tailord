@@ -280,7 +280,8 @@ def test_build_candidate_header_name_and_pronouns():
 def test_build_candidate_header_name_only():
     result = _build_candidate_header("Jordan", None)
     assert "Name: Jordan" in result
-    assert "Pronouns" not in result
+    # With none saved, the block says so, or a writer guesses them from the name.
+    assert "Pronouns: not provided" in result and "they/them" in result
 
 
 def test_build_candidate_header_pronouns_only():

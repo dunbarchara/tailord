@@ -1,9 +1,15 @@
 import { NewTailoringForm } from '@/components/dashboard/NewTailoringForm';
 
-export default function NewTailoringPage() {
+export default async function NewTailoringPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ debug?: string }>;
+}) {
+  // ?debug=1 offers the choice of scoring flow, for comparing them.
+  const { debug } = await searchParams;
   return (
     <div className="h-full">
-      <NewTailoringForm />
+      <NewTailoringForm debug={debug === '1'} />
     </div>
   );
 }
