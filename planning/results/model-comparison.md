@@ -76,4 +76,3 @@ Plan and decision rule: `planning/model-comparison.md`.
 | gpt-6.1-terra-high | 0 | 0 | 201 | 26 | 1/20 | 3.8 | 113 |
 | gpt-6-luna-low | 0 | 0 | 231 | 30 | 3/20 | 3.8 | 77 |
 | gpt-6-luna-medium | 0 | 1 | 228 | 30 | 0/20 | 3.2 | 162 |
-
