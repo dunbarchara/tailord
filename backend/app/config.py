@@ -71,10 +71,18 @@ class Settings(BaseSettings):
     matching_mode: str = "vector"
     # scoring_pipeline: how one requirement is scored in vector mode (llm mode is always
     # "combined"). "combined" = one generative call decides and writes; "split" = Jev decides,
-    # then a generative model writes. Not used yet: the split path is still being built.
-    scoring_pipeline: Literal["combined", "split"] = "combined"
+    # then a generative model writes. A tailoring can choose its own at creation (debug option),
+    # which then applies to all its rescoring.
+    scoring_pipeline: Literal["combined", "split"] = "split"
     vector_top_k: int = 8
     chunk_scorer_concurrency: int = 8
+    # Gap and partial follow-up questions asked at once. Kept low: they run beside the letter,
+    # and the deployment has a tokens-per-minute limit. 1 asks them one at a time.
+    gap_question_concurrency: int = 4
+    # How the posting is cut out of a scraped page. "chunks" = the page is split first and the
+    # model picks the first and last chunk; "anchors" (older) = the model quotes the first and
+    # last words, which can cut inside a paragraph. Compared in planning/results/job_bounds.md.
+    job_bounds_mode: Literal["anchors", "chunks"] = "chunks"
 
     # ── Claim deduplication ───────────────────────────────────────────────────
     # Cosine similarity threshold above which an incoming claim is considered a

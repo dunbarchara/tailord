@@ -33,7 +33,7 @@ import structlog.contextvars
 from sqlalchemy import or_
 from sqlalchemy.orm import Session
 
-from app.clients.embedding_client import embed_text
+from app.clients.embedding_client import embed_text, embed_texts
 from app.config import settings
 
 logger = structlog.get_logger(__name__)
@@ -130,6 +130,18 @@ def embed_experience_chunks_task(
         db.close()
 
 
+# Inputs per embeddings request: well inside the API's limits for posting lines.
+_EMBED_BATCH_SIZE = 64
+
+
+def _embed_one(chunk, job_id) -> list[float] | None:
+    try:
+        return embed_text(chunk.content, embed_context="job_chunk_embed")
+    except Exception:
+        logger.warning("embed_job_chunk_failed", chunk_id=str(chunk.id), job_id=str(job_id))
+        return None
+
+
 def embed_job_chunks(job_id: uuid.UUID, db: Session) -> None:
     """
     Embed all JobChunks for the job that are unembedded or stale.
@@ -153,13 +165,21 @@ def embed_job_chunks(job_id: uuid.UUID, db: Session) -> None:
         return
 
     embedded = 0
-    for chunk in chunks:
+    usable = [c for c in chunks if c.content and c.content.strip()]
+    for start in range(0, len(usable), _EMBED_BATCH_SIZE):
+        batch = usable[start : start + _EMBED_BATCH_SIZE]
         try:
-            chunk.embedding = embed_text(chunk.content, embed_context="job_chunk_embed")
+            vectors = embed_texts([c.content for c in batch], embed_context="job_chunk_embed")
+        except Exception:
+            # One bad input fails a whole request: go one at a time so the rest still embed.
+            logger.warning("embed_job_chunk_batch_failed", job_id=str(job_id), size=len(batch))
+            vectors = [_embed_one(c, job_id) for c in batch]
+        for chunk, vector in zip(batch, vectors):
+            if vector is None:
+                continue
+            chunk.embedding = vector
             chunk.embedding_model = settings.embedding_model
             embedded += 1
-        except Exception:
-            logger.warning("embed_job_chunk_failed", chunk_id=str(chunk.id), job_id=str(job_id))
 
     if embedded:
         db.commit()

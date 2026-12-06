@@ -293,3 +293,201 @@ Approved cap $0.06. **Spent $0.0388** (estimate $0.0387). No new Jev spend. 33 t
 - Found: Notion export re-validates saved letters, so the old "Direct Input" value is still accepted and renamed.
 - Checks: ruff and bandit pass; 539 non-database tests passed, 1 skipped; offline eval gate 10/13 (passes 70%); frontend type check, lint (1 warning in an untouched file), 28 tests and build pass.
 - Not run: database integration tests and the migration against a database (Docker not running), Terraform and Checkov (not installed), pip-audit, npm audit. No paid calls.
+
+## 35. Azure apply, deploy and Docker build fix
+- Terraform apply added the Jev key to both backends. The apply leaves traffic on the old
+  revision (Terraform ignores later traffic changes); the deploy workflow does the promotion.
+- The first deploy failed building the backend image: the Dockerfile did not copy
+  `.python-version`, so uv chose Python 3.15, which a locked dependency has no wheel for.
+  Fixed by copying the file. The production deploy then succeeded.
+
+## 36. Phase 2: split scoring path
+- Added `requirement_rules.py` (code rules) and `requirement_scorer.py` (Jev call, rules,
+  writer). All four scoring paths reach it through the existing vector scoring function.
+  `scoring_pipeline` still defaults to `combined`.
+- Decisions made while building are listed under phase 2 in `jev-v1-scoring-split.md`.
+  One question about rescoring company descriptions is open there.
+- Debug view shows the prompts of whichever pipeline scored the tailoring. Dashboard cost
+  queries now price Jev.
+- Phase 3's fake-model tests were written alongside.
+- `make check-backend` (735 passed, 1 skipped, including database tests) and
+  `make check-frontend` passed. Eval fingerprints unchanged.
+- No paid model calls. The three-question Jev request has not been tried against the real API.
+
+## 37. Phase 3: tests
+- Added the gap analysis test on split results: nine kinds of requirement go through the real
+  rules and the real gap analysis. Only shown gaps and partials get questions; company
+  introductions, scored pay, location and hidden items do not.
+- Broke the rules on purpose to confirm the tests catch it, then restored them.
+- `make check-backend`: 736 passed, 1 skipped. No paid calls.
+
+## 38. Phase 4: comparison harness
+- A rescore that is not forced now keeps a company introduction from becoming a gap.
+- Moved the part of scoring that follows retrieval into one function (`score_with_claims`),
+  used by the app and by the new comparison harness, so the comparison runs the app's own code.
+- Harness: `evals/probes/pipelines.py`. Dry-run estimates, from the frozen mock postings with
+  `gpt-5.4`: 10-item trial about $0.15; 200-item sample (every requirement of the types the rules
+  act on, plus a random share of the rest) about $2.76; all 478 about $7.21. Jev is about $0.02
+  of the sample figure. No paid calls made yet.
+
+## 39. Phase 4: results
+- Ran the comparison on 200 mock requirements with `gpt-5.4`: about $2.41 in all (trial $0.14,
+  sample $2.27). Six combined calls hit the Azure rate limit and were re-run.
+- No failures and no invalid sources in either arm; no gaps on pay, location, application or
+  legal text. Split costs about a quarter as much per requirement and takes about half the time.
+- Scores match the adjudicated labels 80% (combined) and 76% (split), not a significant difference;
+  types 82% and 94%. Jev says "strong" about twice as often as combined, and its wrong strong
+  answers are mostly low confidence (median 0.37, against 0.97 for the right ones).
+- Small fix found in the trial: a writer may repeat a source label in full (`github: repo-name`);
+  the writer's reply model now reads that as `github`, which saves a billed retry.
+- Details and the review notes: `planning/results/pipelines.md`.
+
+## 40. Confidence threshold for strong answers
+- Decided to bias down when Jev is split. From the recorded probabilities and labels: a strong
+  answer needs a probability of at least 0.8 (strong precision 72% to 88%, overclaims 82 to 70,
+  accuracy unchanged). No rule for partial against gap: the data does not separate right partials
+  from wrong ones. Both numbers are named constants in `requirement_rules.py`.
+- Built it in the scorer (before the type rules, every scoring, raw answer kept as
+  `adjusted_from`) with tests, including the exact boundary.
+- The comparison harness now versions each arm separately, so re-running only the split arm
+  with the new rule costs about $0.51 and keeps the combined results.
+
+## 41. Do Jev's judgments have merit on their own?
+- Asked to judge Jev against the product rules rather than against the model-written labels.
+  Blind review of 55 requirements (43 that differ from the labels, 12 controls): about 85% of the 200
+  scores clearly defensible, 12% borderline, 3% (six) not defensible; 12 of 13 differing types
+  defensible. Details in `planning/results/jev-merit-review.md`.
+- The six are mostly not-requirements that got scored (a "Minimum Qualifications:" line, an
+  interview-process paragraph, an unrelated role paragraph as a gap).
+- Decided not to run the $0.51 split re-run: it would only measure the confidence rule against the
+  labels. The rule is a product choice, and a small local end-to-end run in phase 5 will exercise it.
+
+## 42. Two rules for chunks that are not requirements
+- Built the two rules proposed in the merit review: a short line ending in a colon (up to 20
+  words) is not scored, and a role-description paragraph is never a gap, as for company descriptions.
+  Bullets that describe the role can still be gaps. Both apply to first scoring and to rescoring that
+  is not forced; a lead-in line also stops counting as a requirement.
+- On the saved 200 results the rules change exactly two requirements, both labelled not scored.
+  Breaking each rule on purpose makes the new tests fail.
+- Not caught: a plain label without a colon ("Your responsibilities").
+
+## 43. Phase 5 preparation
+- Terraform: `staging_scoring_pipeline` and `prod_scoring_pipeline` variables (default `combined`)
+  set `SCORING_PIPELINE` on each backend. `terraform validate` passes; not planned or applied.
+- Prepared a local end-to-end run through the API routes on a throwaway database with the mock
+  candidate and three mock postings (a fit, a partial fit, a mismatch): create, gap answer,
+  rescore, forced score, refresh with a user-hidden item, debug view. Setup ran without model
+  calls. Estimate with `gpt-5.4` for every generative task, as in production: about $0.60.
+  The paid run is waiting for approval.
+
+## 44. Phase 5: local end-to-end run
+- Approved cap $1.00; spent $0.49. Three mock tailorings with `gpt-5.4` for every generative
+  task, then gap answer, rescore, forced score, refresh with a user-hidden item and debug view.
+  All ready, no scoring errors, flags kept, split model ids recorded. 30-38 s and about
+  $0.12-0.15 per tailoring. Of the $0.49: writing $0.29, gap and partial questions $0.14,
+  letter $0.05, Jev under $0.01.
+- Found: with no saved pronouns, 31 of 32 blurbs and one letter called the candidate "he". The
+  candidate block now says pronouns were not provided and to use they/them. This also affects
+  the combined pipeline and the letter. Not yet re-checked with a real model.
+- Found: a refresh rescored a forced item without force and removed its score. Fixed.
+
+## 45. Default to Jev, and a choice per tailoring
+- `scoring_pipeline` now defaults to `split`; Terraform staging and prod default to `split` too.
+  Merging to `main` therefore turns it on in both. Merge after the local check.
+- `tailorings.scoring_pipeline` (new column) holds a per-tailoring choice; null follows the
+  setting. All four scoring paths read it. The new-tailoring page offers it with `?debug=1`.
+- The debug tab shows cost and time: totals, and calls by kind and model from the call log.
+- Tests that drive the combined path now say so. 956 passed; frontend lint and build passed.
+
+## 46. Faster tailoring creation (both pipelines)
+- Compared one tailoring per flow locally (`gpt-5.4-mini`). Scoring calls took 4.8 s with Jev
+  and 6.1 s combined; after them, 16 unscored lines were embedded one at a time (4.9 s), and gap
+  and partial questions were asked one at a time (13.3 s and 8.6 s).
+- Job chunk embeddings now go in batches of up to 64 per request, falling back to one at a time
+  if a batch fails.
+- Gap and partial questions now run 4 at a time (`gap_question_concurrency`). A question turned
+  away for the rate limit is asked again on its own afterwards.
+- Chunk scoring still runs 8 at a time and a rate-limited requirement still shows as a scoring
+  error: watch for that with `gpt-5.4`. Not yet timed with real calls.
+
+## 47. Follow-ups from comparing the two flows with gpt-5.4
+- Both flows cut a posting paragraph mid-way or dropped different header blocks: the bounds step
+  quotes the first and last words, and the model's choice varies. Not caused by scoring.
+- Every partial blurb in both flows named what the candidate was missing (8 of 8, 10 of 10),
+  which a public view shows. The Jev writer is now told to say only what the candidate brings
+  and not to open with "<name> brings". The combined prompt is unchanged: it is being retired,
+  and changing it makes the offline gate stale until a paid re-recording. Not yet checked with
+  real calls.
+- Built chunk-based bounds behind `job_bounds_mode` (default `anchors`): split first, then the
+  model picks the first and last chunk. Added `chunks:*` and `jev-chunk-edges` to the
+  job_bounds probe. Not benchmarked yet (estimate $0.15).
+- Torn company paragraphs: of 31, Jev scores 17; P(not scored) for those runs from 0.05 to 0.43.
+  A cut at 0.3 would drop 4. The labels cannot judge this (they never score a company
+  description), so it is a product choice. Not built.
+- Tests no longer read model overrides from the developer's `backend/.env`.
+
+## 48. Chunk bounds benchmarked and turned on
+- First run: far fewer lines lost than anchors, but it cut pay that follows legal text on two
+  pages and kept page title and logo lines. Not turned on.
+- Revised two points of the prompt, re-ran the gpt-5.4 arm: exact 19/30 against 14, lost 46
+  against 72 (all page header blocks), junk 5 against 6, all pay lines kept. Tuned on the same
+  pages. About $0.19 of the $0.22 cap. `job_bounds_mode` now defaults to `chunks`.
+- Linked logo images are no longer shown as posting content.
+- Company paragraphs: decided to keep scoring them partial or strong where Jev does (they can
+  be a real surface for showing shared values). Later idea, not for now: have Jev say whether a
+  chunk is about values or technical requirements, and tell the writer.
+
+## 49. Blurb openings and the strong threshold
+- The opening rule added for the Jev writer made 13 of 15 blurbs start "At ...", often assuming
+  the reader already knew the project. Removed, with no replacement: the legacy prompt opens
+  with the name and introduces context without being told. The rule against naming gaps stays
+  (0 of 10 partial blurbs named one, against 5 of 6 legacy).
+- The writer prompt suggested "a foundation" twice and 9 of 10 partial blurbs used the word.
+  Removed.
+- Strong threshold lowered from 0.8 to 0.7. The four answers it had lowered in the latest run
+  had probabilities 0.49, 0.58, 0.62 and 0.68, so 0.7 would have lowered them too.
+- Not yet checked with real calls.
+- Then set to 0.6: of the four, the 0.62 and 0.68 ones stay strong; 0.49 and 0.58 stay partial.
+  On the 478 mock requirements: 85 strong match their label, 23 do not.
+
+## 50. Newer generative models: plumbing and smoke test
+- Plan in `model-comparison.md`. Registry entries can now set `reasoning_effort` and drop
+  `temperature`; reasoning tokens are recorded. Entries for gpt-6.2-sol, gpt-6.1-terra and
+  gpt-6-luna are in the local registry only; production is unchanged. Prices added to the cost
+  catalog and dashboard queries.
+- Smoke test (`evals/probes/model_smoke.py`), $0.028: the 13 configurations (with the two
+  baselines) return valid JSON; the new models refuse `temperature` with reasoning on and refuse
+  `max` effort. gpt-5.4 cited a company name as a source on its one try.
+
+## 51. Model comparison: screen
+- Built `evals/probes/model_comparison.py`: the app's own task functions, with the model swapped
+  per registry entry; every request recorded; nothing written to the app's call log.
+- Screen of 13 setups, $1.51 (estimate $2.53, cap $3.50): no failures or retries. New models match
+  or beat 5.4 on the small sample at a third to two thirds of the cost; Luna costs a small
+  fraction of mini but is slower.
+- Final-round dry run for 8 setups: about $1.98. Waiting for approval.
+
+## 52. Model comparison: final round
+- 8 setups on 126 cases: $1.25 (cap $2.50), no failures.
+- Recommended: gpt-6.1-terra at effort none for generative tasks, medium for job bounds;
+  gpt-6-luna low as the local default. Not applied; waiting for a decision.
+- Open before switching: smoke test the rarely run tasks; decide whether shorter letters are
+  wanted; check deployment quotas.
+
+## 53. Switched to Terra and Luna
+- Smoke test of the four untested tasks (user input parse, resume polish, GitHub enrichment, PR
+  extraction) on Terra none and Luna low: all returned valid output.
+- `llm_models.json`: generative default `gpt-6.1-terra-none`, job bounds `gpt-6.1-terra-medium`.
+  `llm_models.dev.json`: default `gpt-6-luna-low`. The 5.4 entries stay, for rollback.
+- Before deploying: confirm the `gpt-6.1-terra` deployment exists on the Foundry resource that
+  staging and production use. Deployment quota: Terra 250K tokens per minute (5.4 had 150K).
+
+## 54. Terra run, relevance rule, LLM_MODEL cleanup
+- First tailoring on Terra: 13.7 s and about $0.06, against 26-33 s and $0.16 with gpt-5.4.
+  Scores 18 of 20 the same. Blurbs shorter and accurate, but several listed facts without
+  connecting them to the requirement.
+- Writer now told to say how the evidence bears on the requirement. Not yet checked with calls.
+- Removed `LLM_MODEL` and `LLM_API_VERSION` from Azure Terraform, CI, the live eval and docs.
+  The app still warns if either is set. AWS (inactive) left as it is.
+- The weekly live eval uses the local registry default, now Luna: it must be deployed on the
+  eval endpoint, and Luna has not been run against its pass mark.

@@ -246,16 +246,8 @@ resource "azurerm_container_app" "backend_prod" {
         value = "${local.openai_endpoint}openai/v1/"
       }
       env {
-        name  = "LLM_MODEL"
-        value = var.llm_model
-      }
-      env {
         name  = "EMBEDDING_MODEL"
         value = var.embedding_model
-      }
-      env {
-        name  = "LLM_API_VERSION"
-        value = var.llm_api_version
       }
       env {
         name        = "NOTION_CLIENT_ID"
@@ -296,6 +288,10 @@ resource "azurerm_container_app" "backend_prod" {
       env {
         name  = "AMP_ENDPOINT"
         value = local.amp_otlp_endpoint
+      }
+      env {
+        name  = "SCORING_PIPELINE"
+        value = var.prod_scoring_pipeline
       }
     }
   }
@@ -437,16 +433,8 @@ resource "azurerm_container_app" "backend_staging" {
         value = "${local.openai_endpoint}openai/v1/"
       }
       env {
-        name  = "LLM_MODEL"
-        value = var.llm_model
-      }
-      env {
         name  = "EMBEDDING_MODEL"
         value = var.embedding_model
-      }
-      env {
-        name  = "LLM_API_VERSION"
-        value = var.llm_api_version
       }
       env {
         name        = "NOTION_CLIENT_ID"
@@ -487,6 +475,10 @@ resource "azurerm_container_app" "backend_staging" {
       env {
         name  = "AMP_ENDPOINT"
         value = local.amp_otlp_endpoint
+      }
+      env {
+        name  = "SCORING_PIPELINE"
+        value = var.staging_scoring_pipeline
       }
     }
   }

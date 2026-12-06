@@ -81,12 +81,32 @@ def embed_text(text: str, embed_context: str = "embed") -> list[float]:
     text = text.strip()
     if not text:
         raise ValueError("Cannot embed empty text")
+    return _create(text, embed_context).data[0].embedding
 
+
+def embed_texts(texts: list[str], embed_context: str = "embed") -> list[list[float]]:
+    """
+    Embed several strings in one request, returning vectors in the same order. One request is
+    far faster than one per string and counts once against a requests-per-minute limit.
+
+    Raises ValueError if any is empty, and on API failure, as embed_text does.
+    """
+    stripped = [t.strip() for t in texts]
+    if not all(stripped):
+        raise ValueError("Cannot embed empty text")
+    if not stripped:
+        return []
+    data = _create(stripped, embed_context).data
+    return [d.embedding for d in sorted(data, key=lambda d: d.index)]
+
+
+def _create(inputs: str | list[str], embed_context: str):
+    """One embeddings request, logged and metered."""
     client = get_embedding_client()
     start = time.perf_counter()
     response = client.embeddings.create(
         model=settings.embedding_model,
-        input=text,
+        input=inputs,
     )
     elapsed = time.perf_counter() - start
     latency_ms = int(elapsed * 1000)
@@ -126,4 +146,4 @@ def embed_text(text: str, embed_context: str = "embed") -> list[float]:
         latency_ms=latency_ms,
     )
 
-    return response.data[0].embedding
+    return response

@@ -46,3 +46,24 @@ three contiguous parts, so using gaps needs an app change.
 ## Limits
 Mock pages only; labels from Claude models following the app's own rules; 30 pages is small.
 `jev-edges` cannot handle more than 255 non-blank lines. Long real pages were not tested.
+
+## Chunk mode (2026-12-03)
+The page is split into chunks first and the model picks the first and last chunk, so a boundary
+cannot fall inside a paragraph. Same 30 pages, `agreed` labels.
+
+| approach | exact | content lines lost | junk lines kept | mean IoU | cost per 1k pages | median ms |
+|---|---|---|---|---|---|---|
+| anchors, gpt-5.4 (before) | 14/30 | 72 (15 pages) | 6 | 0.884 | $3.04 | 1226 |
+| chunks, gpt-5.4, first prompt | 13/30 | 10 (3 pages) | 30 | 0.949 | $2.71 | 2368 |
+| **chunks, gpt-5.4, revised prompt** | **19/30** | **46 (7 pages)** | **5** | **0.939** | $2.88 | 936 |
+| chunks, gpt-5.4-mini, first prompt | 16/30 | 4 (2 pages) | 80 | 0.934 | $0.81 | 1148 |
+| Jev, first and last chunk | 6/30 | 15 (6 pages) | 39 | 0.932 | $0.07 | 73 |
+
+- The first prompt cut pay ranges that follow legal text on two pages. The revision says losing
+  content is worse than keeping extra, and that the page's own title line is not the posting.
+- With it, every pay and work-policy line checked is kept. The 46 lines still lost are page header
+  blocks (title, location, employment type, apply buttons).
+- **The revision was made after seeing the results, on the same pages**, so its numbers are
+  likely optimistic. Spent about $0.19 in all, within the $0.22 cap.
+- `chunks` is now the default (`job_bounds_mode`). The `chunks:gpt-5.4-mini` and Jev rows were
+  not re-run with the revised prompt. Mock pages only; real pages not benchmarked.

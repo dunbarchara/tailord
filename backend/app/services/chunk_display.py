@@ -8,7 +8,10 @@ page apply identical filtering and labelling logic.
 
 import re
 
-_NOISE_PATTERN = re.compile(r"^(\[[^\]]+\]\([^)]+\)|!\[[^\]]*\]\([^)]+\))$")
+# A chunk that is only a link, an image, or a linked image (a logo): nothing to read.
+_NOISE_PATTERN = re.compile(
+    r"^(\[[^\]]+\]\([^)]+\)|!\[[^\]]*\]\([^)]*\)|\[!\[[^\]]*\]\([^)]*\)\]\([^)]+\))$"
+)
 
 # The three names users see for where evidence came from. Stored values stay detailed.
 # Mirrored in frontend/src/lib/sources.ts.

@@ -7,6 +7,9 @@ any label or instruction text invalidates stored eval results for that task.
 from collections.abc import Mapping
 from typing import Any
 
+# Name used in call logs and metrics.
+PROMPT_NAME = "requirement_classification"
+
 # ── Match score (production scale, as the string labels Jev chooses between) ──
 
 MATCH_SCORE_LABELS: dict[str, str] = {

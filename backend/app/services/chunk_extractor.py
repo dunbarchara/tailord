@@ -8,6 +8,9 @@ class RawChunk:
     content: str
     position: int
     section: str | None
+    # The chunk's first and last line in the markdown, counted from 1.
+    first_line: int = 0
+    last_line: int = 0
 
 
 _HEADER_RE = re.compile(r"^#{1,6}\s+(.+)")  # h1-h6: h4+ are common in ATS content
@@ -73,6 +76,9 @@ def extract_chunks(markdown: str) -> list[RawChunk]:
             i += 1
             continue
 
+        _close(chunks, lines, i)
+        start = i
+
         # Header: canonical "## Heading" form (normalize_markdown collapses all variants)
         header_match = re.match(r"^## (.+)", line)
         if header_match:
@@ -83,6 +89,7 @@ def extract_chunks(markdown: str) -> list[RawChunk]:
                     content=content,
                     position=position,
                     section=None,
+                    first_line=start + 1,
                 )
             )
             position += 1
@@ -103,6 +110,7 @@ def extract_chunks(markdown: str) -> list[RawChunk]:
                         content=content,
                         position=position,
                         section=None,
+                        first_line=start + 1,
                     )
                 )
                 position += 1
@@ -129,6 +137,7 @@ def extract_chunks(markdown: str) -> list[RawChunk]:
                     content=content,
                     position=position,
                     section=current_section,
+                    first_line=start + 1,
                 )
             )
             position += 1
@@ -156,6 +165,7 @@ def extract_chunks(markdown: str) -> list[RawChunk]:
                         content=content,
                         position=position,
                         section=current_section,
+                        first_line=start + 1,
                     )
                 )
                 position += 1
@@ -164,4 +174,15 @@ def extract_chunks(markdown: str) -> list[RawChunk]:
             # (e.g. an empty bullet "- " with no content). Skip to prevent infinite loop.
             i += 1
 
+    _close(chunks, lines, len(lines))
     return chunks
+
+
+def _close(chunks: list[RawChunk], lines: list[str], next_start: int) -> None:
+    """Set the last chunk's last line: the last non-blank line before `next_start` (0-based)
+    that it consumed. Lines skipped as too short to be a chunk may fall inside it."""
+    if chunks and not chunks[-1].last_line:
+        end = next_start
+        while end > chunks[-1].first_line and not lines[end - 1].strip():
+            end -= 1
+        chunks[-1].last_line = max(end, chunks[-1].first_line)

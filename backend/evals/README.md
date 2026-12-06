@@ -36,8 +36,9 @@ uv run python -m evals report --task semantic_type --all-items
 
 Questions that don't fit the classification runner live in `evals/probes/`, each with its own
 dry run and `--max-spend` cap (usage is in each module's docstring), for example
-`split_scoring` (Jev scores, a generative model writes) and `job_bounds` (where a posting
-starts and ends).
+`split_scoring` (Jev scores, a generative model writes), `job_bounds` (where a posting
+starts and ends) and `pipelines` (the app's combined and split scoring compared end to end,
+with its `report` and blind `review` commands).
 
 ## Reading a report
 

@@ -6,6 +6,7 @@ tests never touch a database connection.
 """
 
 import os
+from pathlib import Path
 
 # Resolve test DB URL before app modules are imported
 _TEST_DB_URL = os.environ.get(
@@ -14,12 +15,31 @@ _TEST_DB_URL = os.environ.get(
 )
 os.environ.setdefault("DATABASE_URL", _TEST_DB_URL)
 
+from app.clients import llm_registry  # noqa: E402
 from app.config import settings  # noqa: E402
 
 # Inject test secrets into the settings singleton
 settings.api_key = "test-key"
 # Tests route LLM calls through a fixed registry, never the developer's own llm_models.json.
 settings.llm_registry_path = os.path.join(os.path.dirname(__file__), "llm_models.test.json")
+
+# LLM_DEFAULT_* / LLM_TASK_* from a developer's shell or backend/.env name models the test
+# registry does not have. Hidden here, not in a fixture: session-scoped fixtures load the
+# registry first. A test that sets its own overrides still sees them.
+for _var in list(os.environ):
+    if _var.startswith(("LLM_DEFAULT_", "LLM_TASK_")):
+        del os.environ[_var]
+_DEVELOPERS_ENV = Path(__file__).resolve().parents[1] / ".env"
+_read_env_file = llm_registry.dotenv_values
+
+
+def _read_all_but_developers_env(path, *args, **kwargs):
+    if Path(path).resolve() == _DEVELOPERS_ENV:
+        return {}
+    return _read_env_file(path, *args, **kwargs)
+
+
+llm_registry.dotenv_values = _read_all_but_developers_env
 settings.notion_client_id = "test-notion-client-id"
 settings.notion_client_secret = "test-notion-client-secret"
 
@@ -34,6 +54,15 @@ def _reset_llm_caches():
     reset_llm_caches()
     yield
     reset_llm_caches()
+
+
+@pytest.fixture(autouse=True)
+def _combined_scoring_unless_asked(monkeypatch):
+    """The app defaults to split scoring. Most scoring tests predate it and drive the combined
+    path with a mocked model, so tests state "split" themselves where they mean it."""
+    monkeypatch.setattr(settings, "scoring_pipeline", "combined")
+    # Likewise for job bounds, whose default is "chunks": these tests mock the anchor detector.
+    monkeypatch.setattr(settings, "job_bounds_mode", "anchors")
 
 
 # ---------------------------------------------------------------------------

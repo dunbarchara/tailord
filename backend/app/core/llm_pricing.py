@@ -24,6 +24,21 @@ PRICING: dict[str, dict[str, float]] = {
         "cached": 0.25,
         "output": 15.00,
     },
+    "gpt-6.2-sol": {
+        "input": 2.00,
+        "cached": 0.10,
+        "output": 10.00,
+    },
+    "gpt-6.1-terra": {
+        "input": 1.00,
+        "cached": 0.05,
+        "output": 5.00,
+    },
+    "gpt-6-luna": {
+        "input": 0.10,
+        "cached": 0.01,
+        "output": 0.50,
+    },
     "text-embedding-3-small": {
         "input": 0.025,
         "cached": 0.0,

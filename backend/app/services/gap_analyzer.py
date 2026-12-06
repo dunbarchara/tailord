@@ -1,8 +1,14 @@
+import contextvars
+import time
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass
 from typing import Literal
 
+import openai
 import structlog
 
 from app.clients.llm_client import resolve_llm
+from app.config import settings
 from app.core.llm_tasks import TaskName
 from app.core.llm_utils import llm_parse_with_retry
 from app.prompts import gap_analysis as prompt
@@ -10,6 +16,9 @@ from app.schemas.gaps import GapAnalysis, GapQuestion, ProfileGapWithChunk
 from app.services.profile_formatter import format_sourced_profile, sources_to_profile_dict
 
 logger = structlog.get_logger(__name__)
+
+# Wait before each retry of a rate-limited question (the SDK has already backed off twice).
+_RATE_LIMIT_PAUSE_SECONDS = 5
 
 
 def run_gap_analysis(tailoring_id: str) -> None:
@@ -104,55 +113,16 @@ def run_gap_analysis(tailoring_id: str) -> None:
             partial_count=len(partial_chunks),
         )
 
-        # One focused LLM call per gap chunk — single responsibility: question generation only
-        gaps_with_questions: list[ProfileGapWithChunk] = []
-        for chunk in gap_chunks:
-            try:
-                result = _generate_question(
-                    "gap",
-                    requirement=chunk.content,
-                    match_rationale=chunk.match_rationale or "",
-                    formatted_profile=formatted_profile,
-                    job_context=job_context,
-                )
-                gaps_with_questions.append(
-                    ProfileGapWithChunk(
-                        job_requirement=chunk.content,
-                        question_for_candidate=result.question_for_candidate,
-                        context=result.context,
-                        source_searched="chunk_scorer",
-                        chunk_id=str(chunk.id),
-                    )
-                )
-            except Exception:
-                logger.exception(
-                    "run_gap_analysis_question_failed", chunk_id=str(chunk.id), mode="gap"
-                )
-
-        # One focused LLM call per partial chunk — path-to-strong question generation
-        partials_with_questions: list[ProfileGapWithChunk] = []
-        for chunk in partial_chunks:
-            try:
-                result = _generate_question(
-                    "partial",
-                    requirement=chunk.content,
-                    match_rationale=chunk.match_rationale or "",
-                    formatted_profile=formatted_profile,
-                    job_context=job_context,
-                )
-                partials_with_questions.append(
-                    ProfileGapWithChunk(
-                        job_requirement=chunk.content,
-                        question_for_candidate=result.question_for_candidate,
-                        context=result.context,
-                        source_searched="chunk_scorer",
-                        chunk_id=str(chunk.id),
-                    )
-                )
-            except Exception:
-                logger.exception(
-                    "run_gap_analysis_question_failed", chunk_id=str(chunk.id), mode="partial"
-                )
+        # One focused LLM call per gap and per partial chunk: question generation only.
+        # The chunk values are read here; worker threads never touch the session.
+        requests = [
+            _Request(mode, str(c.id), c.content, c.match_rationale or "")
+            for mode, chunks in (("gap", gap_chunks), ("partial", partial_chunks))
+            for c in chunks
+        ]
+        answered = _ask_all(requests, formatted_profile, job_context)
+        gaps_with_questions = [q for r, q in answered if r.mode == "gap"]
+        partials_with_questions = [q for r, q in answered if r.mode == "partial"]
 
         gap_analysis = GapAnalysis(
             gaps=gaps_with_questions,
@@ -183,6 +153,73 @@ def run_gap_analysis(tailoring_id: str) -> None:
             pass
     finally:
         db.close()
+
+
+@dataclass(frozen=True)
+class _Request:
+    mode: Literal["gap", "partial"]
+    chunk_id: str
+    requirement: str
+    match_rationale: str
+
+
+def _ask_all(
+    requests: list[_Request], formatted_profile: str, job_context: str
+) -> list[tuple[_Request, ProfileGapWithChunk]]:
+    """Ask every question, a few at a time, returning those answered in the order requested.
+
+    A question the provider turns away for its rate limit is asked again on its own once the
+    others are done, so a burst does not lose it. Any other failure drops that question only.
+    """
+
+    def ask(request: _Request) -> ProfileGapWithChunk:
+        result = _generate_question(
+            request.mode,
+            requirement=request.requirement,
+            match_rationale=request.match_rationale,
+            formatted_profile=formatted_profile,
+            job_context=job_context,
+        )
+        return ProfileGapWithChunk(
+            job_requirement=request.requirement,
+            question_for_candidate=result.question_for_candidate,
+            context=result.context,
+            source_searched="chunk_scorer",
+            chunk_id=request.chunk_id,
+        )
+
+    def failed(request: _Request) -> None:
+        logger.exception(
+            "run_gap_analysis_question_failed", chunk_id=request.chunk_id, mode=request.mode
+        )
+
+    answers: dict[int, ProfileGapWithChunk] = {}
+    rate_limited: list[int] = []
+    workers = max(1, settings.gap_question_concurrency)
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        # copy_context carries the log fields (tailoring id) and trace into each thread.
+        futures = {
+            pool.submit(contextvars.copy_context().run, ask, request): i
+            for i, request in enumerate(requests)
+        }
+        for future in as_completed(futures):
+            i = futures[future]
+            try:
+                answers[i] = future.result()
+            except openai.RateLimitError:
+                logger.warning("run_gap_analysis_rate_limited", chunk_id=requests[i].chunk_id)
+                rate_limited.append(i)
+            except Exception:
+                failed(requests[i])
+
+    for i in sorted(rate_limited):
+        time.sleep(_RATE_LIMIT_PAUSE_SECONDS)
+        try:
+            answers[i] = ask(requests[i])
+        except Exception:
+            failed(requests[i])
+
+    return [(requests[i], answers[i]) for i in sorted(answers)]
 
 
 def _build_job_context(extracted_job: dict) -> str:

@@ -144,6 +144,11 @@ class ModelConfig(BaseModel):
     provider: str
     model: str  # deployment / model id sent to the API
     pricing: ModelPricing | None = None
+    # Request settings for this entry. One deployment may have several entries, for example the
+    # same model at two efforts. reasoning_effort unset = send none (the model's own default).
+    reasoning_effort: Literal["none", "low", "medium", "high", "xhigh", "max"] | None = None
+    # False for models or efforts that refuse sampling settings: callers' temperature is dropped.
+    temperature: bool = True
 
 
 class _RegistryFile(BaseModel):
@@ -174,6 +179,8 @@ class ModelSpec(BaseModel):
     key_required: bool = False
     api_key_env: str | None = None
     pricing: ModelPricing | None = None
+    reasoning_effort: str | None = None
+    temperature: bool = True
     # Resolved from api_key_env at load time. Never serialized or logged.
     api_key: str | None = Field(default=None, exclude=True, repr=False)
 
@@ -315,6 +322,8 @@ def _build_spec(name: str, model: ModelConfig, provider_name: str, p: ProviderCo
         key_required=key_required,
         api_key_env=p.api_key_env,
         pricing=model.pricing,
+        reasoning_effort=model.reasoning_effort,
+        temperature=model.temperature,
         api_key=api_key,
     )
 
@@ -460,6 +469,25 @@ _GENERATION_MODEL_KEYS: dict[str, TaskName] = {
 }
 
 
-def generation_models() -> dict[str, str]:
+# In the `split` scoring pipeline these replace "chunk_matching".
+_SPLIT_SCORING_MODEL_KEYS: dict[str, TaskName] = {
+    "requirement_classification": TaskName.REQUIREMENT_CLASSIFICATION,
+    "requirement_writing": TaskName.REQUIREMENT_WRITING,
+}
+
+
+def active_scoring_pipeline(chosen: str | None = None) -> str:
+    """The pipeline a scoring run uses now: the tailoring's own choice if it made one, else the
+    setting. "split" exists for vector matching only."""
+    if settings.matching_mode != "vector":
+        return "combined"
+    return chosen if chosen in ("combined", "split") else settings.scoring_pipeline
+
+
+def generation_models(chosen_pipeline: str | None = None) -> dict[str, str]:
     """Model id per task for a tailoring generation run (stored on Tailoring.models)."""
-    return {key: resolve_spec(task).model for key, task in _GENERATION_MODEL_KEYS.items()}
+    keys = dict(_GENERATION_MODEL_KEYS)
+    if active_scoring_pipeline(chosen_pipeline) == "split":
+        del keys["chunk_matching"]
+        keys |= _SPLIT_SCORING_MODEL_KEYS
+    return {key: resolve_spec(task).model for key, task in keys.items()}

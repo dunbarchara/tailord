@@ -38,15 +38,24 @@ internally.
 ADVOCACY_BLURB: for a strong or partial match, 1-2 sentences in the third person advocating
 for the candidate on this requirement. For a gap, null.
 - Use the candidate's first name, and their pronouns where natural, from the [CANDIDATE] block.
-  Never write "the candidate". With no [CANDIDATE] block, use "they/their".
-- The rationale and the blurb make the same core argument. The blurb presents the evidence as
-  if making the case to a recruiter.
+  Never write "the candidate". If no pronouns are given, use "they/their": never infer them
+  from the name.
+- The rationale is private to the candidate. The blurb is what a recruiter reads: it presents
+  the evidence as the case for the candidate.
+- Say only what they bring. Never mention what is missing, not shown or not documented, and add
+  no "although", "even though" or "while their profile does not" clause. The rationale records
+  what is missing.
 - Anchor it to specific evidence (role, project, technology, outcome), never to generic
   platitudes.
-- Highlight real related experience. You may draw reasonable inferences from it, such as that
-  it gives them a foundation for something closely related. Never claim or imply experience
-  they do not have.
-- It must respect the score: a partial match reads as a partial, without overclaiming.
+- Say how that evidence bears on this requirement. A list of facts leaves the reader to make the
+  connection: make it for them, in your own words for this requirement. The connection must rest
+  on what the candidate did. Where the experience is related and not the same, say what the two
+  share, and do not say they have done what is asked.
+- Highlight real related experience. You may draw reasonable inferences from it about closely
+  related work. Never claim or imply experience they do not have.
+- It must respect the score without overclaiming. For a partial match, describe the related
+  experience as what it actually is, and never say or imply that they meet the whole
+  requirement. Do this by how you describe the experience, not by naming a gap.
 
 EXPERIENCE_SOURCES: every source your text relies on, using the labels in square brackets on
 the experience shown (a "[github: name]" label is "github"). Computed years of experience come

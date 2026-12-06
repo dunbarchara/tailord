@@ -10,6 +10,10 @@ import type { ChunksResponse, GapAnalysis } from '@/types';
 interface DebugInfo {
   model: string | null;
   matching_mode: 'vector' | 'llm' | null;
+  scoring_pipeline: 'combined' | 'split' | 'mixed';
+  requested_pipeline: 'combined' | 'split' | null;
+  scoring_ms: number | null;
+  usage: Usage;
   generation_duration_ms: number | null;
   detect_bounds_ms: number | null;
   chunk_batch_count: number | null;
@@ -17,11 +21,32 @@ interface DebugInfo {
   formatted_profile: string;
   profile_snapshot_source: 'snapshot' | 'reconstructed';
   job_extraction_system_prompt: string;
-  chunk_matching_system_prompt: string;
-  sample_chunk_user_message: string;
+  // The two chunk matching fields are null when split scoring scored every requirement;
+  // the two requirement fields are null when combined scoring did.
+  chunk_matching_system_prompt: string | null;
+  sample_chunk_user_message: string | null;
+  requirement_classification_questions: Record<string, unknown> | null;
+  requirement_writing_system_prompt: string | null;
   tailoring_system_prompt: string | null;
   gap_analysis: GapAnalysis | null;
   gap_analysis_system_prompt: string | null;
+}
+
+interface UsageRow {
+  prompt_name: string;
+  model: string;
+  calls: number;
+  input_tokens: number;
+  output_tokens: number;
+  cost_usd: number;
+  latency_ms: number;
+}
+
+interface Usage {
+  rows: UsageRow[];
+  creation_cost_usd: number;
+  total_cost_usd: number;
+  has_unpriced_calls: boolean;
 }
 
 interface DebugPanelProps {
@@ -99,6 +124,100 @@ function CodeBlock({ text }: { text: string }) {
   );
 }
 
+/* ─── Scoring prompts ────────────────────────────────────────────────────── */
+
+/** The prompts of whichever scoring pipeline(s) produced this tailoring's scores. */
+function scoringPrompts(info: DebugInfo): { label: string; text: string }[] {
+  const prompts: { label: string; text: string | null }[] = [
+    { label: 'Chunk Matching — System Prompt', text: info.chunk_matching_system_prompt },
+    {
+      label: info.matching_mode === 'vector'
+        ? 'Chunk Matching — Sample User Message (vector mode, 1 call per chunk)'
+        : 'Chunk Matching — Sample User Message (llm mode, batched)',
+      text: info.sample_chunk_user_message,
+    },
+    {
+      label: 'Requirement Classification — Jev Questions (first scoring)',
+      text: info.requirement_classification_questions
+        ? JSON.stringify(info.requirement_classification_questions, null, 2)
+        : null,
+    },
+    { label: 'Requirement Writing — System Prompt', text: info.requirement_writing_system_prompt },
+  ];
+  return prompts.filter((p): p is { label: string; text: string } => !!p.text);
+}
+
+/* ─── Cost and time ──────────────────────────────────────────────────────── */
+
+const seconds = (ms: number | null) =>
+  ms == null ? '—' : ms >= 1000 ? `${(ms / 1000).toFixed(1)}s` : `${ms}ms`;
+const dollars = (usd: number) => `$${usd.toFixed(4)}`;
+
+function usageFacts(info: DebugInfo): [string, string][] {
+  return [
+    ['Cost to create', dollars(info.usage.creation_cost_usd)],
+    ['All logged calls', dollars(info.usage.total_cost_usd)],
+    ['Time to create', seconds(info.generation_duration_ms)],
+    ['Scoring + embedding phase', seconds(info.scoring_ms)],
+  ];
+}
+
+const USAGE_COLUMNS = ['Call', 'Model', 'Calls', 'Tokens in', 'Tokens out', 'Cost', 'Summed call time'];
+
+function usageCells(r: UsageRow): (string | number)[] {
+  return [r.prompt_name, r.model, r.calls, r.input_tokens, r.output_tokens, dollars(r.cost_usd), seconds(r.latency_ms)];
+}
+
+function usageMarkdown(info: DebugInfo): string {
+  return [
+    `Scoring: ${info.scoring_pipeline}`,
+    ...usageFacts(info).map(([label, value]) => `${label}: ${value}`),
+    '',
+    `| ${USAGE_COLUMNS.join(' | ')} |`,
+    `|${USAGE_COLUMNS.map(() => '---').join('|')}|`,
+    ...info.usage.rows.map(r => `| ${usageCells(r).join(' | ')} |`),
+  ].join('\n');
+}
+
+function UsageTable({ info }: { info: DebugInfo }) {
+  return (
+    <div className="rounded-xl border border-border-default bg-surface-base p-4 space-y-4">
+      <dl className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+        {usageFacts(info).map(([label, value]) => (
+          <div key={label}>
+            <dt className="text-xs text-text-tertiary">{label}</dt>
+            <dd className="text-sm font-mono text-text-primary">{value}</dd>
+          </div>
+        ))}
+      </dl>
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs text-text-secondary">
+          <thead className="text-text-tertiary">
+            <tr>
+              {USAGE_COLUMNS.map(h => (
+                <th key={h} className="text-left font-medium py-1 pr-3">{h}</th>
+              ))}
+            </tr>
+          </thead>
+          <tbody className="font-mono">
+            {info.usage.rows.map(r => (
+              <tr key={`${r.prompt_name}-${r.model}`} className="border-t border-border-subtle">
+                {usageCells(r).map((cell, i) => (
+                  <td key={USAGE_COLUMNS[i]} className="py-1 pr-3">{cell}</td>
+                ))}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="text-xs text-text-tertiary">
+        Calls run in parallel, so summed call time is more than the wait.
+        {info.usage.has_unpriced_calls && ' Some calls have no price and count as $0.'}
+      </p>
+    </div>
+  );
+}
+
 /* ─── Component ──────────────────────────────────────────────────────────── */
 
 export function DebugPanel({ tailoringId, chunksData, chunksError, title, company, jobUrl }: DebugPanelProps) {
@@ -166,6 +285,13 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
               </span>
             </div>
           )}
+          <div className="flex items-center gap-1.5">
+            <span className="text-xs text-text-tertiary">Scoring</span>
+            <span className="inline-flex items-center px-1.5 py-0.5 rounded-md text-[10px] font-mono font-medium bg-surface-overlay border border-border-subtle text-text-secondary">
+              {debugInfo.scoring_pipeline}
+              {debugInfo.requested_pipeline ? ' (chosen)' : ''}
+            </span>
+          </div>
           {debugInfo.generation_duration_ms != null && (
             <div className="flex items-center gap-1.5">
               <span className="text-xs text-text-tertiary">Generation</span>
@@ -225,6 +351,12 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
         </div>
       )}
 
+      {debugInfo && (
+        <DebugSection label="Cost and Time" onCopy={() => usageMarkdown(debugInfo)}>
+          <UsageTable info={debugInfo} />
+        </DebugSection>
+      )}
+
       {/* Chunk Analysis */}
       <DebugSection
         label="Chunk Analysis"
@@ -260,23 +392,11 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
             </DebugSection>
           )}
 
-          <DebugSection
-            label="Chunk Matching — System Prompt"
-            onCopy={() => debugInfo.chunk_matching_system_prompt}
-          >
-            <CodeBlock text={debugInfo.chunk_matching_system_prompt} />
-          </DebugSection>
-
-          <DebugSection
-            label={
-              debugInfo.matching_mode === 'vector'
-                ? 'Chunk Matching — Sample User Message (vector mode, 1 call per chunk)'
-                : 'Chunk Matching — Sample User Message (llm mode, batched)'
-            }
-            onCopy={() => debugInfo.sample_chunk_user_message}
-          >
-            <CodeBlock text={debugInfo.sample_chunk_user_message} />
-          </DebugSection>
+          {scoringPrompts(debugInfo).map(({ label, text }) => (
+            <DebugSection key={label} label={label} onCopy={() => text}>
+              <CodeBlock text={text} />
+            </DebugSection>
+          ))}
 
           {debugInfo.tailoring_system_prompt && (
             <DebugSection
@@ -342,17 +462,16 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
             onCopy={() => [
               header,
               '',
+              '## Cost and Time',
+              usageMarkdown(debugInfo),
+              '',
               '## Formatted Profile',
               debugInfo.formatted_profile,
               '',
               '## Job Extraction — System Prompt',
               debugInfo.job_extraction_system_prompt,
               '',
-              '## Chunk Matching — System Prompt',
-              debugInfo.chunk_matching_system_prompt,
-              '',
-              '## Chunk Matching — Sample User Message',
-              debugInfo.sample_chunk_user_message,
+              ...scoringPrompts(debugInfo).map(({ label, text }) => `## ${label}\n${text}\n`),
               debugInfo.tailoring_system_prompt ? `\n## Tailoring System Prompt\n${debugInfo.tailoring_system_prompt}` : '',
               '',
               '## Chunk Analysis',

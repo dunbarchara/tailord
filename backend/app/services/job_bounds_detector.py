@@ -5,8 +5,10 @@ from pydantic import BaseModel
 
 import app.prompts.job_bounds as prompt
 from app.clients.llm_client import resolve_llm
+from app.config import settings
 from app.core.llm_tasks import TaskName
 from app.core.llm_utils import llm_parse_with_retry
+from app.services.chunk_extractor import RawChunk, extract_chunks
 
 logger = structlog.get_logger(__name__)
 
@@ -110,3 +112,87 @@ def apply_bounds(markdown: str, bounds: JobContentBounds) -> tuple[str, str, str
         post = ""
 
     return pre, core, post
+
+
+# ── Chunk mode ───────────────────────────────────────────────────────────────
+# The page is split first and the model names the first and last chunk of the posting, so a
+# boundary can never fall inside a paragraph and there is no quoted text to find.
+
+
+class ChunkBounds(BaseModel):
+    first_chunk: int | None = None  # 1-based; None = from the start
+    last_chunk: int | None = None  # 1-based, inclusive; None = to the end
+
+
+def numbered_chunks(chunks: list[RawChunk]) -> str:
+    return "\n".join(f"[{n}] ({c.chunk_type}) {c.content}" for n, c in enumerate(chunks, 1))
+
+
+def _check_range(count: int):
+    def check(bounds: ChunkBounds) -> None:
+        for value in (bounds.first_chunk, bounds.last_chunk):
+            if value is not None and not 1 <= value <= count:
+                raise ValueError(f"chunk numbers run from 1 to {count}")
+        if bounds.first_chunk and bounds.last_chunk and bounds.first_chunk > bounds.last_chunk:
+            raise ValueError("first_chunk comes after last_chunk")
+
+    return check
+
+
+def chunk_bounds_messages(chunks: list[RawChunk]) -> list[dict]:
+    return [
+        {"role": "system", "content": prompt.CHUNK_SYSTEM},
+        {
+            "role": "user",
+            "content": prompt.CHUNK_USER_TEMPLATE.format(chunks=numbered_chunks(chunks)),
+        },
+    ]
+
+
+def detect_chunk_bounds(markdown: str) -> ChunkBounds:
+    """Like detect_job_content_bounds, falling back to the whole page on any failure."""
+    chunks = extract_chunks(markdown)
+    if not chunks:
+        return ChunkBounds()
+    llm = resolve_llm(TaskName.JOB_BOUNDS)
+    try:
+        return llm_parse_with_retry(
+            llm.client,
+            llm.model,
+            chunk_bounds_messages(chunks),
+            response_model=ChunkBounds,
+            temperature=prompt.TEMPERATURE,
+            validate_fn=_check_range(len(chunks)),
+            max_retries=1,
+            prompt_name=prompt.CHUNK_PROMPT_NAME,
+        )
+    except Exception:
+        logger.warning("job_bounds_detection_failed — using full markdown")
+        return ChunkBounds()
+
+
+def detect_bounds(markdown: str) -> JobContentBounds | ChunkBounds:
+    """Bounds by the configured mode (settings.job_bounds_mode)."""
+    if settings.job_bounds_mode == "chunks":
+        return detect_chunk_bounds(markdown)
+    return detect_job_content_bounds(markdown)
+
+
+def split_chunks(
+    chunks: list[RawChunk], bounds: ChunkBounds
+) -> tuple[list[RawChunk], list[RawChunk], list[RawChunk]]:
+    """(pre, core, post). A part starts with no section until it has a heading of its own, as
+    when each part's text is chunked separately: a page heading before the posting must not
+    become the section of the posting's first lines."""
+    count = len(chunks)
+    first = bounds.first_chunk if bounds.first_chunk and 1 <= bounds.first_chunk <= count else 1
+    last = bounds.last_chunk if bounds.last_chunk and 1 <= bounds.last_chunk <= count else count
+    if first > last:
+        first, last = 1, count
+    parts = (chunks[: first - 1], chunks[first - 1 : last], chunks[last:])
+    for part in parts:
+        for chunk in part:
+            if chunk.chunk_type == "header":
+                break
+            chunk.section = None
+    return parts

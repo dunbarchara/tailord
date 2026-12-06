@@ -18,7 +18,11 @@ from pydantic import BaseModel
 from sqlalchemy.orm import Session, joinedload
 
 from app.auth import require_api_key
-from app.clients.llm_registry import generation_models, resolve_spec
+from app.clients.llm_registry import (
+    active_scoring_pipeline,
+    generation_models,
+    resolve_spec,
+)
 from app.config import settings
 from app.core.deps_database import get_db
 from app.core.deps_user import require_approved_user
@@ -476,10 +480,10 @@ def _finalize_tailoring(
         phase_start = time.perf_counter()
         _bounds_error: str | None = None
         with _tracer.start_as_current_span("tailoring.phase.detect_bounds"):
-            from app.services.job_bounds_detector import JobContentBounds, detect_job_content_bounds
+            from app.services.job_bounds_detector import JobContentBounds, detect_bounds
 
             try:
-                precomputed_bounds = detect_job_content_bounds(job_markdown)
+                precomputed_bounds = detect_bounds(job_markdown)
             except Exception as _exc:
                 logger.exception("phase_error", phase="detect_bounds")
                 precomputed_bounds = JobContentBounds()
@@ -827,11 +831,16 @@ def _finalize_tailoring(
             now = datetime.now(timezone.utc)
             tailoring.generated_output = generated_output
             tailoring.letter_content = letter_content
-            tailoring.models = generation_models()
+            tailoring.models = generation_models(tailoring.scoring_pipeline)
             tailoring.generation_status = "ready"
             tailoring.generation_stage = None
             tailoring.generated_at = now
-            telemetry: dict = {"matching_mode": settings.matching_mode}
+            telemetry: dict = {
+                "matching_mode": settings.matching_mode,
+                "scoring_pipeline": active_scoring_pipeline(tailoring.scoring_pipeline),
+            }
+            if "enrich_job_chunks" in phase_durations:
+                telemetry["scoring_ms"] = phase_durations["enrich_job_chunks"]
             if tailoring.generation_started_at:
                 delta_ms = (now - tailoring.generation_started_at).total_seconds() * 1000
                 telemetry["duration_ms"] = int(delta_ms)
@@ -991,6 +1000,8 @@ async def _stream_tailoring(
                 tailoring.generation_status = "generating"
                 tailoring.generation_stage = "extracting"
                 tailoring.generation_error = None
+                if request.scoring_pipeline:
+                    tailoring.scoring_pipeline = request.scoring_pipeline
                 db.commit()
                 job_record = db.get(Job, existing_job_id)
             else:
@@ -1016,6 +1027,7 @@ async def _stream_tailoring(
                     generated_output=None,
                     generation_status="generating",
                     generation_stage="extracting",
+                    scoring_pipeline=request.scoring_pipeline,
                 )
                 db.add(tailoring)
                 db.commit()
@@ -1293,7 +1305,7 @@ def _run_letter_regen(
             return
         tailoring.generated_output = generated_output
         tailoring.letter_content = letter_content
-        tailoring.models = generation_models()
+        tailoring.models = generation_models(tailoring.scoring_pipeline)
         tailoring.generation_status = "ready"
         tailoring.generation_stage = None
         tailoring.generated_at = now
@@ -1968,6 +1980,7 @@ def rescore_chunk(
     changed = False
     if not chunk.include_in_scoring:
         chunk.include_in_scoring = True
+        chunk.should_render = True  # asking to score a requirement also shows it
         changed = True
     if chunk.excluded_reason is not None:
         chunk.excluded_reason = None
@@ -2015,7 +2028,10 @@ def get_tailoring_debug_info(
     db: Session = Depends(get_db),
 ):
     from app.prompts import chunk_matching as chunk_prompt
+    from app.prompts import requirement_writing as writing_prompt
     from app.prompts import tailoring as tailoring_prompt
+    from app.services.requirement_scorer import build_questions
+    from app.services.usage_summary import summarize_usage
 
     tailoring = (
         db.query(Tailoring)
@@ -2057,10 +2073,21 @@ def get_tailoring_debug_info(
             c.match_rationale and c.match_rationale.startswith("[vector") for c in scored_chunks
         )
 
+    # Which pipeline scored these chunks, from what each one stored. A rescore under another
+    # setting can leave a mix. Only combined scoring uses the chunk matching prompt.
+    split_chunks = [c for c in scored_chunks if (c.classification or {}).get("pipeline") == "split"]
+    combined_chunks = [
+        c for c in scored_chunks if c not in split_chunks and c.match_score in (0, 1, 2)
+    ]
+    if not split_chunks:
+        scoring_pipeline = "combined"
+    else:
+        scoring_pipeline = "mixed" if combined_chunks else "split"
+
     if used_vector and scored_chunks:
         from app.services.chunk_matcher import _build_candidate_header
 
-        first = scored_chunks[0]
+        first = (combined_chunks or scored_chunks)[0]
         # Extract candidate_name from profile_snapshot or user record
         _cname = user.candidate_name
         candidate_header = _build_candidate_header(
@@ -2106,9 +2133,21 @@ def get_tailoring_debug_info(
         "formatted_profile": formatted_profile,
         "profile_snapshot_source": profile_snapshot_source,
         "matching_mode": matching_mode,
+        "scoring_pipeline": scoring_pipeline,
+        "requested_pipeline": tailoring.scoring_pipeline,
+        "scoring_ms": _debug_telemetry.get("scoring_ms"),
+        "usage": summarize_usage(db, tailoring.id, tailoring.generated_at),
         "job_extraction_system_prompt": prompt_job_extraction.SYSTEM,
-        "chunk_matching_system_prompt": chunk_prompt.SYSTEM,
-        "sample_chunk_user_message": sample_user_message,
+        "chunk_matching_system_prompt": None
+        if scoring_pipeline == "split"
+        else chunk_prompt.SYSTEM,
+        "sample_chunk_user_message": None if scoring_pipeline == "split" else sample_user_message,
+        "requirement_classification_questions": None
+        if scoring_pipeline == "combined"
+        else build_questions(forced=False, ask_type=True, ask_show=True),
+        "requirement_writing_system_prompt": None
+        if scoring_pipeline == "combined"
+        else writing_prompt.SYSTEM,
         "tailoring_system_prompt": tailoring_prompt.SYSTEM
         if hasattr(tailoring_prompt, "SYSTEM")
         else None,
