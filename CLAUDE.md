@@ -30,7 +30,9 @@ npm run dev:down       # stop the Docker stack
 npm run dev:reset      # wipe local DB/storage/observability volumes, re-migrate (asks first)
 npm run dev:approve    # approve a user locally (backend/dev_approve.py)
 ```
-Preflight (`scripts/dev-preflight.mjs`): checks Docker, env files, ports 3000/8000 → `docker compose up -d --wait` → `npm ci`/`uv sync --frozen` if lockfiles changed → `alembic upgrade head` → creates `app_test` DB → ensures Playwright Chromium.
+Preflight (`scripts/dev-preflight.mjs`): checks Docker, env files, port 3000 free, picks the API port → `docker compose up -d --wait` → `npm ci`/`uv sync --frozen` if lockfiles changed → `alembic upgrade head` → creates `app_test` DB → ensures Playwright Chromium → starts the servers.
+
+Locally the API uses :8100 (containers and production stay on 8000), or the next free port if it is taken (`API_PORT=8200 npm run dev` forces one). The choice is saved in `.dev-api-port`; `dev:web` follows it, so start `dev:api` first when running them separately.
 
 Manual equivalents, if needed:
 
@@ -45,7 +47,7 @@ npm run lint
 ```
 docker compose up -d                                    # infra + full observability stack (required first)
 uv run alembic upgrade head                             # apply pending migrations
-uv run uvicorn app.main:app --reload                    # FastAPI dev server on :8000
+uv run uvicorn app.main:app --reload --port 8100        # FastAPI dev server on :8100
 ```
 
 **Local observability** (all running after `docker compose up -d`):
@@ -59,7 +61,7 @@ Alloy UI     http://localhost:12345  pipeline graph (metrics + traces)
 
 Signal routing:
 - **Logs**: backend writes `logs/app.jsonl` → Docker Alloy (bind-mounts `backend/logs` read-only, tails the file) → Loki
-- **Metrics**: Docker Alloy scrapes `:8000/metrics` every 15s → remote_write → Prometheus
+- **Metrics**: Docker Alloy scrapes the API port's `/metrics` every 15s → remote_write → Prometheus
 - **Traces**: backend sends OTLP → Docker Alloy `:4317/4318` → Tempo
 - **Frontend**: stdout only (terminal) — no structured local observability; in production, Azure Container Apps captures stdout to Azure Monitor
 

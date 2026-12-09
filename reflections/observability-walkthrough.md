@@ -499,8 +499,8 @@ First, make a request to a real endpoint — `/metrics` itself is excluded from
 `_RequestLoggingMiddleware` and won't generate any observations:
 
 ```bash
-curl -s http://localhost:8000/health
-curl -s http://localhost:8000/metrics | grep http_request_duration_ms
+curl -s http://localhost:8100/health
+curl -s http://localhost:8100/metrics | grep http_request_duration_ms
 ```
 
 **Why the first curl matters:** labeled metrics (`http_request_duration_ms` uses

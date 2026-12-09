@@ -112,7 +112,7 @@ cp .env.example .env
 # For a local LLM: LLM_BASE_URL=http://localhost:1234/v1 and a local entry from that file
 uv sync
 uv run alembic upgrade head   # apply migrations (requires db container to be up)
-uv run uvicorn app.main:app --reload   # http://localhost:8000
+uv run uvicorn app.main:app --reload --port 8100   # http://localhost:8100
 ```
 
 ### One command
@@ -142,7 +142,7 @@ The Azurite account key above is the well-known public default shipped with ever
 |----------|---------|---------|
 | `NEXTAUTH_SECRET` | frontend | Session signing key (`openssl rand -base64 32`) |
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | frontend | Google OAuth credentials |
-| `API_BASE_URL` | frontend | Backend URL (`http://localhost:8000` locally) |
+| `API_BASE_URL` | frontend | Backend URL (`http://localhost:8100` locally) |
 | `API_KEY` | frontend + backend | Shared secret — injected server-side, never reaches the browser |
 | `DATABASE_URL` | backend | PostgreSQL connection string |
 | `LLM_BASE_URL` | backend | OpenAI-compatible endpoint (omit to use OpenAI directly) |
