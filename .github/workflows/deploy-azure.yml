@@ -164,6 +164,8 @@ jobs:
         apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         workingDirectory: frontend
+        # The action's default is Wrangler 3, which cannot read wrangler.jsonc
+        wranglerVersion: "4.173.1"
         command: deploy --env staging
 
   # ---------------------------------------------------------------------------
@@ -275,6 +277,8 @@ jobs:
         apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         workingDirectory: frontend
+        # The action's default is Wrangler 3, which cannot read wrangler.jsonc
+        wranglerVersion: "4.173.1"
         command: deploy
 
   # ---------------------------------------------------------------------------
