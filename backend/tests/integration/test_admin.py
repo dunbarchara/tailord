@@ -1,6 +1,12 @@
 """Integration tests for admin user management endpoints."""
 
-from tests.conftest import ADMIN_AUTH_HEADERS, ADMIN_GOOGLE_SUB, AUTH_HEADERS, make_user
+from tests.conftest import (
+    ADMIN_AUTH_HEADERS,
+    ADMIN_GOOGLE_SUB,
+    AUTH_HEADERS,
+    auth_headers,
+    make_user,
+)
 
 # Non-admin auth headers (re-use the standard test user)
 _NON_ADMIN_HEADERS = AUTH_HEADERS
@@ -39,7 +45,9 @@ def test_admin_list_users_non_admin_returns_403(client, db):
 
 
 def test_admin_list_users_unauthenticated_returns_401(client):
-    response = client.get("/admin/users", headers={"X-API-Key": "wrong"})
+    response = client.get(
+        "/admin/users", headers=auth_headers("x", "x@example.com", secret="wrong")
+    )
     assert response.status_code == 401
 
 

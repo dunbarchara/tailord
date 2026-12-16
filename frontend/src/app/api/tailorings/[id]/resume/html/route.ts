@@ -1,8 +1,7 @@
 import { randomUUID } from 'crypto'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { buildUserHeaders } from '@/lib/proxy'
-import { env } from '@/lib/env'
+import { backendFetch } from '@/lib/backend'
 
 export async function GET(
   _req: Request,
@@ -18,8 +17,9 @@ export async function GET(
     userName: session.user.name,
   }
 
-  const res = await fetch(`${env.apiBaseUrl}/tailorings/${id}/resume/html`, {
-    headers: buildUserHeaders(user, randomUUID()),
+  const res = await backendFetch(`tailorings/${id}/resume/html`, {
+    user,
+    headers: { 'X-Correlation-Id': randomUUID() },
   })
 
   if (!res.ok) return new Response('Not found', { status: res.status })

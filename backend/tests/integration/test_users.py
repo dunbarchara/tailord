@@ -1,6 +1,6 @@
 """Integration tests for user CRUD and public profile endpoints."""
 
-from tests.conftest import API_HEADERS, AUTH_HEADERS, make_user
+from tests.conftest import API_HEADERS, AUTH_HEADERS, auth_headers, make_user
 
 # ---------------------------------------------------------------------------
 # GET /users/me
@@ -13,19 +13,14 @@ def test_get_me_returns_user(client, approved_user):
     data = response.json()
     assert (
         data["email"] == "test@example.com"
-    )  # get_current_user updates email from X-User-Email header
+    )  # get_current_user updates email from the token's email claim
     assert data["username_slug"] == "test-google-sub"
     assert data["status"] == "approved"
 
 
 def test_get_me_upserts_new_user(client, db):
     # User doesn't exist in DB yet — get_current_user creates them
-    headers = {
-        "X-API-Key": "test-key",
-        "X-User-Id": "brand-new-sub",
-        "X-User-Email": "new@example.com",
-        "X-User-Name": "New User",
-    }
+    headers = auth_headers("brand-new-sub", "new@example.com", "New User")
     response = client.get("/users/me", headers=headers)
     assert response.status_code == 200
     data = response.json()

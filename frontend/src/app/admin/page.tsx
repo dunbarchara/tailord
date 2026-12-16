@@ -1,7 +1,7 @@
 import { redirect } from "next/navigation"
 import { getServerSession } from "next-auth"
 import { authOptions } from "@/lib/auth"
-import { env } from "@/lib/env"
+import { backendFetch } from "@/lib/backend"
 import { AdminView } from "./AdminView"
 
 export interface AdminUser {
@@ -16,12 +16,8 @@ export interface AdminUser {
 
 async function fetchAdminUsers(userId: string, userEmail: string): Promise<AdminUser[]> {
   try {
-    const res = await fetch(`${env.apiBaseUrl}/admin/users`, {
-      headers: {
-        "X-API-Key": env.apiKey,
-        "X-User-Id": userId,
-        "X-User-Email": userEmail,
-      },
+    const res = await backendFetch("admin/users", {
+      user: { userId, userEmail },
       cache: "no-store",
     })
     if (!res.ok) return []

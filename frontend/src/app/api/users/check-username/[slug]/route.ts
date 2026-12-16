@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { getServerSession } from 'next-auth'
 import { authOptions } from '@/lib/auth'
-import { env } from '@/lib/env'
+import { backendFetch } from '@/lib/backend'
 
 export async function GET(
   _req: Request,
@@ -13,9 +13,7 @@ export async function GET(
   const { slug } = await params
 
   try {
-    const res = await fetch(`${env.apiBaseUrl}/users/check-username/${slug}`, {
-      headers: { 'X-API-Key': env.apiKey },
-    })
+    const res = await backendFetch(`users/check-username/${slug}`)
 
     if (!res.ok) {
       return NextResponse.json({ available: false }, { status: res.status })

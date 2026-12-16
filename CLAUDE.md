@@ -94,7 +94,7 @@ Script: `.claude/hooks/post-edit.py`. Hook config to add to `settings.local.json
 - **Styling**: Tailwind CSS 4 with CSS variable-based design tokens (see Design System)
 - **Icons**: Lucide React
 - **No SWR/React Query** — native fetch in API routes
-- **Deployment**: Azure Container Apps — `next.config.ts` uses `output: 'standalone'` for this reason. Do not add Vercel-specific packages or APIs.
+- **Deployment**: Cloudflare Workers via OpenNext (`@opennextjs/cloudflare`, config in `frontend/wrangler.jsonc`). The Worker reaches the private backend through the `BACKEND` Workers VPC binding (Cloudflare Tunnel into Azure); locally it is a plain fetch to `API_BASE_URL`. `output: 'standalone'` and `frontend/Dockerfile` remain only as a fallback to Azure Container Apps. Do not add Vercel-specific packages or APIs.
 
 ### Backend
 - **FastAPI** + Uvicorn, Python 3.14+
@@ -102,7 +102,7 @@ Script: `.claude/hooks/post-edit.py`. Hook config to add to `settings.local.json
 - **Database**: PostgreSQL
 - **LLM**: OpenAI SDK with configurable `base_url` (currently local LLM at `localhost:1234/v1`)
 - **Scraping**: Playwright (async headless Chrome) + BeautifulSoup4
-- **Auth**: API key via `X-API-Key` header (`require_api_key()` dependency)
+- **Auth**: short-lived HS256 identity token from the frontend in `Authorization: Bearer` (`require_api_key()` dependency verifies it and returns the claims); signed with the shared `API_KEY` secret
 
 ---
 
@@ -162,7 +162,7 @@ frontend/src/app/
     └── health/                                     # → GET /health (liveness probe)
 ```
 
-`middleware.ts` protects `/dashboard/*` and `/admin/*` via NextAuth `withAuth`. All backend routes require `X-API-Key`.
+`middleware.ts` protects `/dashboard/*` and `/admin/*` via NextAuth `withAuth`. All backend routes require the signed identity token (the frontend signs one per call in `frontend/src/lib/backend.ts`).
 
 ---
 
@@ -172,7 +172,7 @@ frontend/src/app/
 |------|---------|
 | `frontend/src/lib/auth.ts` | NextAuth config (Google provider, `session.user.id = token.sub`) |
 | `frontend/src/middleware.ts` | Route protection (`/dashboard/*`) |
-| `frontend/src/lib/proxy.ts` | `proxyToBackend` (public) + `proxyToBackendWithUser` (injects X-User-Id/Email/Name) |
+| `frontend/src/lib/proxy.ts` | `proxyToBackend` (public) + `proxyToBackendWithUser` (signs the user into the identity token). Every backend call goes through `backendFetch` in `src/lib/backend.ts` |
 | `frontend/src/types/index.ts` | Domain interfaces: `ExtractedProfile`, `ExperienceRecord`, `TailoringListItem`, etc. |
 | `frontend/src/app/(dashboard)/dashboard/layout.tsx` | Dashboard shell |
 | `frontend/src/components/ClientWrapper.tsx` | SessionProvider + ThemeProvider |
@@ -195,7 +195,7 @@ frontend/src/app/
 | `backend/app/services/profile_extractor.py` | LLM profile extraction, bullet post-processing |
 | `backend/app/prompts/profile_extraction.py` | Profile extraction prompt + temperature |
 | `backend/app/core/scraper.py` | Playwright job page extraction |
-| `backend/app/core/deps_user.py` | `get_current_user` FastAPI dep — upserts User from X-User-* headers |
+| `backend/app/core/deps_user.py` | `get_current_user` FastAPI dep — upserts User from the verified token's claims (`sub`, `email`, `name`, `picture`) |
 
 ---
 
@@ -229,7 +229,7 @@ frontend/src/app/
 
 **Profile assembly:** `sources_to_profile_dict(user.experience_sources)` assembles the legacy `{resume, github, corrections}` dict used by `format_sourced_profile()` and all LLM calls. Call sites do not need to know which `ExperienceSource` row holds which data.
 
-**Identity lookup pattern:** `X-User-Id` header = google_sub. Backend looks up `AuthIdentity(provider="google", subject=x_user_id)` → loads `user`. Frontend/header contract unchanged.
+**Identity lookup pattern:** the token's `sub` claim = google_sub. Backend looks up `AuthIdentity(provider="google", subject=sub)` → loads `user`. Frontend/header contract unchanged.
 
 ---
 
@@ -310,19 +310,21 @@ The app is **currently deployed on Azure** but is designed to switch providers w
 
 Managed with Terraform. Do not modify unless working on infra tasks specifically.
 
-**Active provider: Azure** (`infra/providers/azure/`)
+**Active provider: Azure (backend and data) + Cloudflare (frontend and DNS)**. The platform (shared resources) and each project live in separate resource groups; see `planning/private/platform-framework.md` for the design and naming.
 
 | Resource | Detail |
 |----------|--------|
-| Cloud | Azure |
-| Compute | Azure Container Apps (frontend + backend, 0.5 vCPU / 1Gi each) |
-| Container registry | ACR (`tailord`) |
-| Database | Azure PostgreSQL Flexible Server (B_Standard_B1ms, v16) |
-| Storage | Azure Blob Storage (`tailord-uploads` container) |
-| Secrets | Azure Key Vault |
-| DNS | Cloudflare (proxied CNAMEs → Container App FQDN) |
+| Frontend | Cloudflare Workers (OpenNext), custom domains `tailord.app` / `staging.tailord.app` |
+| Backend | Azure Container Apps `tailord-api-prod` / `tailord-api-stg` in `sic-tailord`, internal ingress only, reached through a Cloudflare Tunnel (`platform-tunnel-*` in `sic-platform`) |
+| Migrations | Container Apps job `tailord-migrate-prod` / `-stg`, run by the deploy workflow before each backend deploy; the container entrypoint does not migrate |
+| Container registry | Shared ACR `sicplatformacr` (image repo `tailord-api`) |
+| Database | Shared Postgres Flexible Server `sic-platform-pg` (B1ms, v16), one database per project and environment (`tailord_prod`, `tailord_staging`); pool size comes from `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` |
+| LLM | Shared Foundry account `sic-platform-foundry` (plus `-eus2` for TTS) |
+| Storage | Blob accounts `tailordprod`, `tailordstaging` in `sic-tailord` |
+| Secrets | Per-environment Key Vaults `sic-tailord-kv-prod` / `-stg` (secret names have no env prefix) |
+| Identity | Per-environment managed identities `tailord-id-prod` / `-stg` |
 | Deploy workflow | `.github/workflows/deploy-azure.yml` |
 
-Frontend port: **3000**. Backend port: **8000** (internal ingress only — not publicly exposed).
+Backend port: **8000** (internal ingress only — not publicly exposed). `infra/providers/azure/` Terraform still describes the previous single-project stack until it is reconciled with the manually created resources above.
 
 **Legacy provider: AWS** (`infra/providers/aws/`) — not active, kept for reference.

@@ -17,7 +17,7 @@ tailord/
 
 **Frontend** is a Next.js App Router application. All authenticated routes live under `/dashboard`. Next.js API routes are thin server-side proxies to the FastAPI backend — they inject the API key and user identity headers, so neither ever reaches the browser. Public profile and tailoring pages (`/u/[slug]`, `/t/[slug]`) are server-rendered.
 
-**Backend** is a FastAPI service with internal-only ingress — it is not reachable from the internet. It owns the LLM pipeline, file processing, job scraping, database writes, and Notion OAuth. Every route requires an `X-API-Key` header; user identity arrives via `X-User-Id` / `X-User-Email` / `X-User-Name` headers set by the Next.js proxy.
+**Backend** is a FastAPI service with internal-only ingress — it is not reachable from the internet. It owns the LLM pipeline, file processing, job scraping, database writes, and Notion OAuth. Every route requires a short-lived signed identity token (`Authorization: Bearer`, HS256, signed with the shared `API_KEY`); the signed-in user's identity is carried inside it by the Next.js proxy.
 
 **Auth** is Google OAuth via NextAuth.js. No credentials provider. Sessions are JWE-encrypted (not just signed) — the payload is opaque to the browser.
 
@@ -70,7 +70,7 @@ The pipeline is LLM-agnostic: the OpenAI SDK's configurable `base_url` means the
 
 | Component | Detail |
 |-----------|--------|
-| Compute | Azure Container Apps — frontend (port 3000, external) + backend (port 8000, internal only) |
+| Compute | Frontend on Cloudflare Workers (OpenNext); backend on Azure Container Apps (port 8000, internal only, reached through a Cloudflare Tunnel) |
 | Database | Azure PostgreSQL Flexible Server v16 (B_Standard_B1ms) |
 | Storage | Azure Blob Storage — separate accounts for prod and staging |
 | Secrets | Azure Key Vault — all secrets injected at runtime via managed identity |
@@ -177,7 +177,7 @@ make check-infra       # checkov static analysis on Terraform
 
 **Application**
 - **NextAuth JWE sessions** — encrypted, not just signed. The session payload is opaque to the browser; tampering invalidates the session.
-- **`X-API-Key` is server-side only** — injected by Next.js API routes, never sent from the browser or exposed in client-side code.
+- **The `API_KEY` signing secret is server-side only** — used by Next.js server code to sign identity tokens, never sent from the browser or exposed in client-side code.
 - **Admin access** is gated by `is_admin` on the `User` model (DB-authoritative), verified on every request by a FastAPI dependency — not by client claims or a shared env var.
 
 **CI pipeline**

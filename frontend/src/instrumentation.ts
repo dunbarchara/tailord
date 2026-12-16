@@ -7,10 +7,14 @@
  * Uses sdk-trace-node (tracing-only) rather than sdk-node so we don't pull
  * in the metrics SDK and its Prometheus exporter (GHSA-q7rr-3cgh-j5r3).
  *
- * Guarded to the Node.js runtime so it never runs in the Edge runtime.
+ * Guarded to the Node.js runtime so it never runs in the Edge runtime, and skipped on
+ * Cloudflare Workers.
  */
 export async function register() {
-  if (process.env.NEXT_RUNTIME === 'nodejs') {
+  // On Cloudflare Workers the Node SDK does not apply; logs go to Workers Logs instead
+  // (see "observability" in wrangler.jsonc).
+  const onWorkers = typeof navigator !== 'undefined' && navigator.userAgent === 'Cloudflare-Workers'
+  if (process.env.NEXT_RUNTIME === 'nodejs' && !onWorkers) {
     const { NodeTracerProvider, BatchSpanProcessor } = await import(
       '@opentelemetry/sdk-trace-node'
     );

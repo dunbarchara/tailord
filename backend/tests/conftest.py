@@ -72,21 +72,34 @@ def _combined_scoring_unless_asked(monkeypatch):
 TEST_GOOGLE_SUB = "test-google-sub"
 ADMIN_GOOGLE_SUB = "admin-google-sub"
 
-AUTH_HEADERS = {
-    "X-API-Key": "test-key",
-    "X-User-Id": TEST_GOOGLE_SUB,
-    "X-User-Email": "test@example.com",
-    "X-User-Name": "Test User",
-}
 
-ADMIN_AUTH_HEADERS = {
-    "X-API-Key": "test-key",
-    "X-User-Id": ADMIN_GOOGLE_SUB,
-    "X-User-Email": "admin@example.com",
-    "X-User-Name": "Admin User",
-}
+def make_token(sub=None, email="", name=None, secret="test-key", expires_in=86400, **claims):
+    """Signed identity token as the frontend would send it. sub=None makes a public-route token."""
+    import time
 
-API_HEADERS = {"X-API-Key": "test-key"}  # for public endpoints (no user required)
+    import jwt
+
+    from app.auth import TOKEN_AUDIENCE, TOKEN_ISSUER
+
+    now = int(time.time())
+    payload = {"iss": TOKEN_ISSUER, "aud": TOKEN_AUDIENCE, "iat": now, "exp": now + expires_in}
+    if sub:
+        payload["sub"] = sub
+    if email:
+        payload["email"] = email
+    if name:
+        payload["name"] = name
+    payload.update(claims)
+    return jwt.encode(payload, secret, algorithm="HS256")
+
+
+def auth_headers(sub=None, email="", name=None, **kwargs):
+    return {"Authorization": f"Bearer {make_token(sub, email, name, **kwargs)}"}
+
+
+AUTH_HEADERS = auth_headers(TEST_GOOGLE_SUB, "test@example.com", "Test User")
+ADMIN_AUTH_HEADERS = auth_headers(ADMIN_GOOGLE_SUB, "admin@example.com", "Admin User")
+API_HEADERS = auth_headers()  # for public endpoints (no user required)
 
 
 # ---------------------------------------------------------------------------
