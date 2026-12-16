@@ -1,6 +1,7 @@
 import { NextAuthOptions } from "next-auth"
 import { decode, encode } from "next-auth/jwt"
 import GoogleProvider from "next-auth/providers/google"
+import { backendFetch } from "@/lib/backend"
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -56,14 +57,9 @@ export const authOptions: NextAuthOptions = {
       // (e.g. when the pending page calls update() to re-check approval)
       if (trigger === "signIn" || trigger === "update") {
         try {
-          const res = await fetch(`${process.env.API_BASE_URL}/users/me`, {
+          const res = await backendFetch("users/me", {
             method: "POST",
-            headers: {
-              "X-API-Key": process.env.API_KEY!,
-              "X-User-Id": token.sub!,
-              "X-User-Email": token.email ?? "",
-              "X-User-Name": token.name ?? "",
-            },
+            user: { userId: token.sub!, userEmail: token.email ?? "", userName: token.name },
           })
           if (res.ok) {
             const data = await res.json()

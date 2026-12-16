@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { env } from '@/lib/env'
+import { backendFetch } from '@/lib/backend'
 
 export async function GET(
   _req: Request,
@@ -8,12 +8,7 @@ export async function GET(
   const { userSlug, tailoringSlug } = await params
 
   try {
-    const res = await fetch(
-      `${env.apiBaseUrl}/tailorings/public/${userSlug}/${tailoringSlug}`,
-      {
-        headers: { 'X-API-Key': env.apiKey },
-      }
-    )
+    const res = await backendFetch(`tailorings/public/${userSlug}/${tailoringSlug}`)
 
     if (!res.ok) {
       const text = await res.text()

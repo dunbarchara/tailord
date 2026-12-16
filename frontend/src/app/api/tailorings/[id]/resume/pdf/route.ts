@@ -2,8 +2,7 @@ import { randomUUID } from 'crypto'
 import { getServerSession } from 'next-auth'
 import { NextResponse } from 'next/server'
 import { authOptions } from '@/lib/auth'
-import { buildUserHeaders } from '@/lib/proxy'
-import { env } from '@/lib/env'
+import { backendFetch } from '@/lib/backend'
 
 async function getUserContext() {
   const session = await getServerSession(authOptions)
@@ -24,11 +23,11 @@ export async function POST(
 
   const { id } = await params
   const correlationId = randomUUID()
-  const headers = buildUserHeaders(user, correlationId)
 
-  const res = await fetch(`${env.apiBaseUrl}/tailorings/${id}/resume/pdf`, {
+  const res = await backendFetch(`tailorings/${id}/resume/pdf`, {
     method: 'POST',
-    headers,
+    user,
+    headers: { 'X-Correlation-Id': correlationId },
   })
 
   if (!res.ok) {

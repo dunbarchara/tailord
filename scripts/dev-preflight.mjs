@@ -4,15 +4,19 @@
 // Ensures everything the dev servers depend on is ready, then prints the service URLs:
 //   1. Docker is running            4. Env files have the required keys
 //   2. Compose stack is up/healthy  5. Dependencies are in sync with lockfiles
-//   3. Ports 3000/8000 are free     6. Migrations applied, test DB + Playwright present
+//   3. Ports are available          6. Migrations applied, test DB + Playwright present
+//
+// API port: 8100, or the next free port if something else holds it (set API_PORT to force one).
+// The choice is saved to .dev-api-port so that dev:web and dev:infra follow a running dev:api.
 //
 // Flags:
 //   --target=all|api|web|infra   what the caller is about to start (default: all)
+//   --start                      start the dev servers for the target once preflight passes
 //   --reset                      drop the local DB/observability volumes first (asks to confirm)
 
-import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { createServer } from "node:net";
+import { spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { connect, createServer } from "node:net";
 import { dirname, join, resolve } from "node:path";
 import { createInterface } from "node:readline/promises";
 import { fileURLToPath } from "node:url";
@@ -22,10 +26,13 @@ const BACKEND = join(ROOT, "backend");
 const FRONTEND = join(ROOT, "frontend");
 const COMPOSE = ["compose", "-f", join(BACKEND, "docker-compose.yml")];
 const IS_WIN = process.platform === "win32";
+const API_PORT_FILE = join(ROOT, ".dev-api-port");
+const DEFAULT_API_PORT = 8100;
 
 const args = process.argv.slice(2);
 const target = (args.find((a) => a.startsWith("--target=")) ?? "--target=all").split("=")[1];
 const reset = args.includes("--reset");
+const start = args.includes("--start");
 const needsApi = target === "all" || target === "api";
 const needsWeb = target === "all" || target === "web";
 
@@ -72,7 +79,22 @@ function parseEnv(file) {
   return vars;
 }
 
-function portFree(port) {
+// A bind test alone can miss ports published by Docker Desktop or Windows under WSL, so also try connecting.
+function portAnswers(port) {
+  return new Promise((res) => {
+    const socket = connect({ port, host: "127.0.0.1" });
+    const done = (answered) => {
+      socket.destroy();
+      res(answered);
+    };
+    socket.setTimeout(500, () => done(false));
+    socket.once("connect", () => done(true));
+    socket.once("error", () => done(false));
+  });
+}
+
+async function portFree(port) {
+  if (await portAnswers(port)) return false;
   return new Promise((res) => {
     const srv = createServer();
     srv.once("error", () => res(false));
@@ -115,17 +137,38 @@ if (envChecks.length) {
   }
 }
 
-const ports = [];
-if (needsApi) ports.push([8000, "backend (uvicorn)"]);
-if (needsWeb) ports.push([3000, "frontend (next dev)"]);
-if (ports.length) {
-  step("Checking ports");
-  for (const [port, name] of ports) {
-    if (!(await portFree(port))) {
-      fail(`Port ${port} is already in use (${name}).`, "Is a previous dev server still running?");
+step("Checking ports");
+const requested = Number(process.env.API_PORT) || null;
+const saved = existsSync(API_PORT_FILE) ? Number(readFileSync(API_PORT_FILE, "utf8")) || null : null;
+let apiPort = requested ?? saved ?? DEFAULT_API_PORT;
+if (needsApi) {
+  const candidates = requested ? [requested] : Array.from({ length: 11 }, (_, i) => DEFAULT_API_PORT + i);
+  apiPort = null;
+  for (const port of candidates) {
+    if (await portFree(port)) {
+      apiPort = port;
+      break;
     }
   }
-  ok(ports.map(([p]) => p).join(", ") + " free");
+  if (!apiPort) fail(`No free port for the backend (tried ${candidates.join(", ")}).`);
+  writeFileSync(API_PORT_FILE, `${apiPort}\n`);
+  const moved = !requested && apiPort !== DEFAULT_API_PORT;
+  ok(`backend will use ${apiPort}` + (moved ? ` (${DEFAULT_API_PORT} is in use)` : ""));
+}
+if (needsWeb) {
+  if (!(await portFree(3000))) fail("Port 3000 is already in use (next dev).", "Is a previous dev server still running?");
+  ok("frontend will use 3000");
+}
+// Read by docker compose (Alloy's scrape target) and uvicorn.
+process.env.API_PORT = String(apiPort);
+process.env.UVICORN_PORT = String(apiPort);
+// Next.js gives the process environment precedence over .env.local. A non-local API_BASE_URL is left alone.
+if (needsWeb) {
+  const configured = parseEnv(join(FRONTEND, ".env.local")).API_BASE_URL;
+  if (/^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(configured)) {
+    process.env.API_BASE_URL = configured.replace(/:\d+\/?$/, `:${apiPort}`);
+    ok(`frontend will call ${process.env.API_BASE_URL}`);
+  }
 }
 
 // ── 3. Optional reset ────────────────────────────────────────────────────────
@@ -234,9 +277,9 @@ if (needsWeb || needsApi) {
   lines.push(bold("Apps"));
   if (needsWeb) lines.push(row("Frontend", "http://localhost:3000"));
   if (needsApi) {
-    lines.push(row("Backend API", "http://localhost:8000", "X-API-Key required"));
-    lines.push(row("API docs", "http://localhost:8000/docs"));
-    lines.push(row("Metrics", "http://localhost:8000/metrics", "scraped by Alloy"));
+    lines.push(row("Backend API", `http://localhost:${apiPort}`, "X-API-Key required"));
+    lines.push(row("API docs", `http://localhost:${apiPort}/docs`));
+    lines.push(row("Metrics", `http://localhost:${apiPort}/metrics`, "scraped by Alloy"));
   }
   lines.push("");
 }
@@ -255,3 +298,16 @@ lines.push(
   "",
 );
 console.log(lines.join("\n"));
+
+// ── 8. Dev servers ───────────────────────────────────────────────────────────
+if (start) {
+  const [cmd, cmdArgs, cwd] = {
+    all: ["npm", ["run", "dev:servers"], ROOT],
+    api: ["uv", ["run", "uvicorn", "app.main:app", "--reload"], BACKEND],
+    web: ["npm", ["run", "dev"], FRONTEND],
+  }[target];
+  const server = spawn(cmd, cmdArgs, { cwd, shell: IS_WIN, stdio: "inherit" });
+  // Stay alive until the servers have shut down.
+  for (const signal of ["SIGINT", "SIGTERM"]) process.on(signal, () => server.kill(signal));
+  server.on("exit", (code) => process.exit(code ?? 0));
+}

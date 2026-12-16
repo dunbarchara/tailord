@@ -11,13 +11,17 @@ class Settings(BaseSettings):
     log_dir: str = "logs"
 
     # ── Auth ──────────────────────────────────────────────────────────────────
-    # Shared secret between frontend and backend (X-API-Key header).
+    # Shared secret the frontend signs its identity tokens with (Authorization: Bearer).
     api_key: str | None = None
 
     # ── Database ──────────────────────────────────────────────────────────────
     # Default matches docker-compose (user: app, pass: app, db: app).
     database_url: str = "postgresql+psycopg://app:app@localhost:5432/app"
     db_pool_recycle: int = 300  # seconds; recycle connections before Azure drops them
+    # Per replica: at most db_pool_size + db_max_overflow connections. The shared Postgres
+    # server allows ~35 for everyone, so each app's total (x replicas) must fit its budget.
+    db_pool_size: int = 3
+    db_max_overflow: int = 2
     db_statement_timeout_ms: int = 30000  # milliseconds; 0 = disabled
 
     # ── LLM ───────────────────────────────────────────────────────────────────

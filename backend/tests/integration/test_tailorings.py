@@ -5,6 +5,7 @@ import pytest
 from tests.conftest import (
     API_HEADERS,
     AUTH_HEADERS,
+    auth_headers,
     make_chunk,
     make_experience,
     make_job,
@@ -196,25 +197,30 @@ def test_get_public_tailoring_wrong_user_returns_404(client, approved_user, db):
 
 def test_pending_user_gets_403(client, db):
     # No pre-created user → get_current_user creates one with status="pending"
-    pending_headers = {
-        "X-API-Key": "test-key",
-        "X-User-Id": "pending-google-sub",
-        "X-User-Email": "pending@example.com",
-    }
+    pending_headers = auth_headers("pending-google-sub", "pending@example.com")
     response = client.get("/tailorings", headers=pending_headers)
     assert response.status_code == 403
 
 
-def test_missing_api_key_returns_422(client):
-    # No headers at all → required X-API-Key and X-User-Id both missing → 422
+def test_missing_token_returns_401(client):
     response = client.get("/tailorings")
-    assert response.status_code == 422
+    assert response.status_code == 401
 
 
-def test_invalid_api_key_returns_401(client):
+def test_expired_token_returns_401(client):
+    response = client.get("/tailorings", headers=auth_headers("test", "t@t.com", expires_in=-60))
+    assert response.status_code == 401
+
+
+def test_token_without_user_returns_401_on_user_route(client):
+    response = client.get("/tailorings", headers=auth_headers())
+    assert response.status_code == 401
+
+
+def test_token_signed_with_wrong_key_returns_401(client):
     response = client.get(
         "/tailorings",
-        headers={"X-API-Key": "wrong-key", "X-User-Id": "test", "X-User-Email": "t@t.com"},
+        headers=auth_headers("test", "t@t.com", secret="wrong-key"),
     )
     assert response.status_code == 401
 

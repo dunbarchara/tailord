@@ -1,5 +1,5 @@
 import { randomUUID } from 'crypto'
-import { env } from './env'
+import { backendFetch, type UserContext } from './backend'
 import { logger } from './logger'
 import { NextResponse } from 'next/server'
 
@@ -11,18 +11,7 @@ function parseErrorDetail(text: string): string {
   return text
 }
 
-export function buildUserHeaders(user: UserContext, correlationId: string): Record<string, string> {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-    'X-API-Key': env.apiKey,
-    'X-User-Id': user.userId,
-    'X-User-Email': user.userEmail,
-    'X-Correlation-Id': correlationId,
-  }
-  if (user.userName) headers['X-User-Name'] = user.userName
-  if (user.userImage) headers['X-User-Image'] = user.userImage
-  return headers
-}
+export type { UserContext }
 
 export async function proxyToBackend(
   endpoint: string,
@@ -31,11 +20,10 @@ export async function proxyToBackend(
   const correlationId = randomUUID()
 
   try {
-    const res = await fetch(`${env.apiBaseUrl}/${endpoint}`, {
+    const res = await backendFetch(endpoint, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'X-API-Key': env.apiKey,
         'X-Correlation-Id': correlationId,
       },
       body,
@@ -63,13 +51,6 @@ export async function proxyToBackend(
   }
 }
 
-export interface UserContext {
-  userId: string
-  userEmail: string
-  userName?: string | null
-  userImage?: string | null
-}
-
 export async function proxyToBackendWithUser(
   endpoint: string,
   user: UserContext,
@@ -82,13 +63,12 @@ export async function proxyToBackendWithUser(
   const correlationId = randomUUID()
 
   try {
-    const headers = buildUserHeaders(user, correlationId)
-
     logger.debug('Backend request', { method, endpoint, userId: user.userId, correlation_id: correlationId })
 
-    const res = await fetch(`${env.apiBaseUrl}/${endpoint}`, {
+    const res = await backendFetch(endpoint, {
       method,
-      headers,
+      user,
+      headers: { 'Content-Type': 'application/json', 'X-Correlation-Id': correlationId },
       ...(body !== undefined ? { body } : {}),
     })
 
@@ -129,14 +109,14 @@ export async function proxyStreamToBackendWithUser(
   body?: string,
 ): Promise<Response> {
   const correlationId = randomUUID()
-  const headers = buildUserHeaders(user, correlationId)
 
   logger.debug('Backend stream request', { endpoint, userId: user.userId, correlation_id: correlationId })
 
   try {
-    const res = await fetch(`${env.apiBaseUrl}/${endpoint}`, {
+    const res = await backendFetch(endpoint, {
       method: 'POST',
-      headers,
+      user,
+      headers: { 'Content-Type': 'application/json', 'X-Correlation-Id': correlationId },
       ...(body !== undefined ? { body } : {}),
     })
 

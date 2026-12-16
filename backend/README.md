@@ -1,4 +1,4 @@
-uv run uvicorn app.main:app --port 8000
+uv run uvicorn app.main:app --port 8100
 
 
 
@@ -14,7 +14,7 @@ Postgres Docker container for DB
 1. /backend - `docker compose up -d` (start postgres docker container)
 1. /backend - `uv run alembic upgrade head` (init/migrate the local database)
 1. /backend - `uv run python dev_approve.py` (approve user accounts)
-1. /backend - `uv run uvicorn app.main:app --port 8000` (start fastapi backend)
+1. /backend - `uv run uvicorn app.main:app --port 8100` (start fastapi backend)
 
 
 psql postgresql://app:app@localhost:5432/app

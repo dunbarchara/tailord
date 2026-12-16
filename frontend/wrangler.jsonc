@@ -1,0 +1,31 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "tailord-web-prod",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "binding": "ASSETS", "directory": ".open-next/assets" },
+  "observability": { "enabled": true },
+  "routes": [{ "pattern": "tailord.app", "custom_domain": true }],
+  "vars": {
+    "NEXTAUTH_URL": "https://tailord.app",
+    // The private backend address, resolved through the BACKEND binding below
+    "API_BASE_URL": "https://tailord-api-prod.internal.politeisland-23a3b00d.canadacentral.azurecontainerapps.io",
+    "ENVIRONMENT": "production"
+  },
+  // Secrets (set with `wrangler secret put`): API_KEY, NEXTAUTH_SECRET, GOOGLE_CLIENT_ID,
+  // GOOGLE_CLIENT_SECRET, NOTION_CLIENT_ID, NOTION_CLIENT_SECRET
+  "vpc_services": [{ "binding": "BACKEND", "service_id": "01a27c64-078a-7a91-b347-4a22a77e076d" }],
+  "env": {
+    "staging": {
+      "name": "tailord-web-stg",
+      "routes": [{ "pattern": "staging.tailord.app", "custom_domain": true }],
+      "vars": {
+        "NEXTAUTH_URL": "https://staging.tailord.app",
+        "API_BASE_URL": "https://tailord-api-stg.internal.jollyplant-6e01e793.canadacentral.azurecontainerapps.io",
+        "ENVIRONMENT": "staging"
+      },
+      "vpc_services": [{ "binding": "BACKEND", "service_id": "01a27c64-e08b-70d2-87ff-327bb7b5687c" }]
+    }
+  }
+}

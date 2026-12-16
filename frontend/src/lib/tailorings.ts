@@ -1,4 +1,4 @@
-import { env } from '@/lib/env'
+import { backendFetch } from '@/lib/backend'
 import type { ExperienceRecord, TailoringListItem } from '@/types'
 
 export async function fetchDisplayName(
@@ -7,16 +7,9 @@ export async function fetchDisplayName(
   userName?: string | null,
 ): Promise<string | null> {
   try {
-    const headers: Record<string, string> = {
-      'X-API-Key': env.apiKey,
-      'X-User-Id': userId,
-      'X-User-Email': userEmail,
-    }
-    if (userName) headers['X-User-Name'] = userName
-
-    const res = await fetch(`${env.apiBaseUrl}/users/me`, {
+    const res = await backendFetch('users/me', {
       method: 'GET',
-      headers,
+      user: { userId, userEmail, userName },
       cache: 'no-store',
     })
     if (!res.ok) return userName ?? null
@@ -34,16 +27,9 @@ export async function fetchExperience(
   userName?: string | null,
 ): Promise<ExperienceRecord | null> {
   try {
-    const headers: Record<string, string> = {
-      'X-API-Key': env.apiKey,
-      'X-User-Id': userId,
-      'X-User-Email': userEmail,
-    }
-    if (userName) headers['X-User-Name'] = userName
-
-    const res = await fetch(`${env.apiBaseUrl}/experience`, {
+    const res = await backendFetch('experience', {
       method: 'GET',
-      headers,
+      user: { userId, userEmail, userName },
       cache: 'no-store',
     })
     if (!res.ok) return null
@@ -59,17 +45,9 @@ export async function fetchTailorings(
   userName?: string | null,
 ): Promise<TailoringListItem[]> {
   try {
-    const headers: Record<string, string> = {
-      'Content-Type': 'application/json',
-      'X-API-Key': env.apiKey,
-      'X-User-Id': userId,
-      'X-User-Email': userEmail,
-    }
-    if (userName) headers['X-User-Name'] = userName
-
-    const res = await fetch(`${env.apiBaseUrl}/tailorings`, {
+    const res = await backendFetch('tailorings', {
       method: 'GET',
-      headers,
+      user: { userId, userEmail, userName },
       cache: 'no-store',
     })
     if (!res.ok) return []

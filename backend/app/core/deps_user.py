@@ -3,10 +3,11 @@ import unicodedata
 
 import structlog
 import structlog.contextvars
-from fastapi import Depends, Header, HTTPException
+from fastapi import Depends, HTTPException
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.auth import require_api_key
 from app.core.deps_database import get_db
 from app.models.database import AuthIdentity, User, UserProfile
 
@@ -32,18 +33,21 @@ def _generate_username_slug(name: str | None, db: Session) -> str:
 
 
 def get_current_user(
-    x_user_id: str = Header(...),
-    x_user_email: str = Header(default=""),
-    x_user_name: str | None = Header(default=None),
-    x_user_image: str | None = Header(default=None),
+    claims: dict = Depends(require_api_key),
     db: Session = Depends(get_db),
 ) -> User:
     """
-    Reads X-User-Id (google_sub) from request headers and upserts the User record.
-    Looks up the user via auth_identities (provider="google", subject=x_user_id).
-    Also accepts optional X-User-Email, X-User-Name, X-User-Image for profile enrichment.
-    Trusted because all routes already require X-API-Key.
+    Reads the signed-in user from the verified identity token and upserts the User record.
+    `sub` is the google_sub; the user is looked up via auth_identities
+    (provider="google", subject=sub). `email`, `name` and `picture` enrich the profile.
+    The claims are trusted because require_api_key verified the token's signature.
     """
+    x_user_id = claims.get("sub")
+    if not x_user_id:
+        raise HTTPException(status_code=401, detail="Token has no user")
+    x_user_email = claims.get("email") or ""
+    x_user_name = claims.get("name") or None
+    x_user_image = claims.get("picture") or None
     identity = (
         db.query(AuthIdentity)
         .filter(AuthIdentity.provider == "google", AuthIdentity.subject == x_user_id)

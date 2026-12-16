@@ -6,6 +6,9 @@
 .env.*
 !.env.example
 
+# Backend port chosen by scripts/dev-preflight.mjs
+.dev-api-port
+
 .DS_Store
 Thumbs.db
 

@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
+import { backendFetch } from "@/lib/backend";
 
 export async function GET() {
   try {
-    const res = await fetch(`${process.env.API_BASE_URL}/health`);
+    const res = await backendFetch("health", { unsigned: true });
     if (!res.ok) {
       return NextResponse.json({ status: "error" }, { status: 503 });
     }

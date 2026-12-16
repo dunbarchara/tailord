@@ -1,4 +1,4 @@
-name: Deploy to Azure Container Apps
+name: Deploy Tailord
 
 on:
   push:
@@ -6,17 +6,15 @@ on:
   workflow_dispatch:
 
 env:
-  ACR_REGISTRY: tailord.azurecr.io
-  BACKEND_PROD: tailord-backend-prod
-  FRONTEND_PROD: tailord-frontend-prod
-  BACKEND_STAGING: tailord-backend-staging
-  FRONTEND_STAGING: tailord-frontend-staging
-  RESOURCE_GROUP: tailord
+  ACR_NAME: sicplatformacr
+  ACR_REGISTRY: sicplatformacr.azurecr.io
+  API_REPO: tailord-api
+  RESOURCE_GROUP: sic-tailord
 
 jobs:
 
   # ---------------------------------------------------------------------------
-  # BUILD — build, scan, and push both images to ACR
+  # BUILD — backend image to the shared registry; frontend Worker bundle as an artifact
   # ---------------------------------------------------------------------------
   build:
 
@@ -52,43 +50,65 @@ jobs:
         subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
     - name: Login to ACR
-      run: az acr login --name tailord
-
-    - name: Build frontend image
-      working-directory: ./frontend/
-      run: docker build -t $ACR_REGISTRY/tailord-frontend:${{ steps.generate_tag.outputs.tag_name }} .
-
-    - name: Trivy scan — frontend
-      uses: aquasecurity/trivy-action@v0.36.0
-      with:
-        image-ref: ${{ env.ACR_REGISTRY }}/tailord-frontend:${{ steps.generate_tag.outputs.tag_name }}
-        format: table
-        exit-code: "1"
-        severity: CRITICAL
-        ignore-unfixed: true
-
-    - name: Push frontend image
-      run: docker push $ACR_REGISTRY/tailord-frontend:${{ steps.generate_tag.outputs.tag_name }}
+      run: az acr login --name $ACR_NAME
 
     - name: Build backend image
       working-directory: ./backend/
-      run: docker build -t $ACR_REGISTRY/tailord-backend:${{ steps.generate_tag.outputs.tag_name }} .
+      run: docker build -t $ACR_REGISTRY/$API_REPO:${{ steps.generate_tag.outputs.tag_name }} .
 
     - name: Trivy scan — backend
       uses: aquasecurity/trivy-action@v0.36.0
       with:
-        image-ref: ${{ env.ACR_REGISTRY }}/tailord-backend:${{ steps.generate_tag.outputs.tag_name }}
+        image-ref: ${{ env.ACR_REGISTRY }}/${{ env.API_REPO }}:${{ steps.generate_tag.outputs.tag_name }}
         format: table
         exit-code: "1"
         severity: CRITICAL
         ignore-unfixed: true
 
     - name: Push backend image
-      run: docker push $ACR_REGISTRY/tailord-backend:${{ steps.generate_tag.outputs.tag_name }}
+      run: docker push $ACR_REGISTRY/$API_REPO:${{ steps.generate_tag.outputs.tag_name }}
+
+    - name: Trivy scan — frontend dependencies
+      uses: aquasecurity/trivy-action@v0.36.0
+      with:
+        scan-type: fs
+        scan-ref: frontend
+        scanners: vuln
+        format: table
+        exit-code: "1"
+        severity: CRITICAL
+        ignore-unfixed: true
+
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 24
+        cache: npm
+        cache-dependency-path: frontend/package-lock.json
+
+    - name: Build frontend Worker bundle
+      working-directory: ./frontend/
+      env:
+        # Server-side env vars are validated at module load during the build.
+        # Placeholders satisfy the check; real values are Worker vars and secrets.
+        API_BASE_URL: http://localhost:8000
+        API_KEY: build-placeholder
+      run: |
+        npm ci
+        npx opennextjs-cloudflare build
+
+    - name: Upload Worker bundle
+      uses: actions/upload-artifact@v7
+      with:
+        name: worker-bundle
+        path: |
+          frontend/.open-next
+          frontend/wrangler.jsonc
+        include-hidden-files: true
+        retention-days: 3
 
   # ---------------------------------------------------------------------------
-  # DEPLOY STAGING — blue/green deploy to isolated staging apps
-  # Backend first (runs migrations), then frontend.
+  # DEPLOY STAGING — migrate, blue/green the backend, then deploy the Worker
   # ---------------------------------------------------------------------------
   deploy-staging:
 
@@ -108,6 +128,9 @@ jobs:
       SUFFIX: r${{ github.run_number }}
 
     steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
     - name: Azure login (OIDC)
       uses: azure/login@v3
       with:
@@ -115,98 +138,37 @@ jobs:
         tenant-id: ${{ secrets.AZURE_TENANT_ID }}
         subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+    - name: Run database migrations
+      run: .github/scripts/run-migrations.sh tailord-migrate-stg $RESOURCE_GROUP $ACR_REGISTRY/$API_REPO:$TAG
+
     - name: Deploy staging backend revision
       run: |
         az containerapp update \
-          --name $BACKEND_STAGING \
+          --name tailord-api-stg \
           --resource-group $RESOURCE_GROUP \
-          --image $ACR_REGISTRY/tailord-backend:$TAG \
+          --image $ACR_REGISTRY/$API_REPO:$TAG \
           --revision-suffix $SUFFIX
 
     - name: Promote staging backend revision
-      run: |
-        REVISION="${BACKEND_STAGING}--${SUFFIX}"
-        for i in $(seq 1 24); do
-          STATE=$(az containerapp revision show \
-            --name $BACKEND_STAGING \
-            --resource-group $RESOURCE_GROUP \
-            --revision "$REVISION" \
-            --query "properties.runningState" \
-            --output tsv 2>/dev/null || echo "Unknown")
-          echo "  attempt $i: $STATE"
-          if [ "$STATE" = "Running" ] || [ "$STATE" = "RunningAtMaxScale" ]; then
-            break
-          fi
-          if [ "$i" = "24" ]; then
-            echo "ERROR: $BACKEND_STAGING revision did not reach Running state"
-            exit 1
-          fi
-          sleep 10
-        done
-        az containerapp ingress traffic set \
-          --name $BACKEND_STAGING \
-          --resource-group $RESOURCE_GROUP \
-          --revision-weight "$REVISION=100"
-        az containerapp revision list \
-          --name $BACKEND_STAGING \
-          --resource-group $RESOURCE_GROUP \
-          --query "[?name!='$REVISION' && properties.active==\`true\`].name" \
-          --output tsv | while read -r rev; do
-            [ -z "$rev" ] && continue
-            echo "Deactivating $rev"
-            az containerapp revision deactivate \
-              --name $BACKEND_STAGING \
-              --resource-group $RESOURCE_GROUP \
-              --revision "$rev"
-          done
+      run: .github/scripts/promote-revision.sh tailord-api-stg $RESOURCE_GROUP $SUFFIX
 
-    - name: Deploy staging frontend revision
-      run: |
-        az containerapp update \
-          --name $FRONTEND_STAGING \
-          --resource-group $RESOURCE_GROUP \
-          --image $ACR_REGISTRY/tailord-frontend:$TAG \
-          --revision-suffix $SUFFIX
+    - name: Download Worker bundle
+      uses: actions/download-artifact@v7
+      with:
+        name: worker-bundle
+        path: frontend
 
-    - name: Promote staging frontend revision
-      run: |
-        REVISION="${FRONTEND_STAGING}--${SUFFIX}"
-        for i in $(seq 1 24); do
-          STATE=$(az containerapp revision show \
-            --name $FRONTEND_STAGING \
-            --resource-group $RESOURCE_GROUP \
-            --revision "$REVISION" \
-            --query "properties.runningState" \
-            --output tsv 2>/dev/null || echo "Unknown")
-          echo "  attempt $i: $STATE"
-          if [ "$STATE" = "Running" ] || [ "$STATE" = "RunningAtMaxScale" ]; then
-            break
-          fi
-          if [ "$i" = "24" ]; then
-            echo "ERROR: $FRONTEND_STAGING revision did not reach Running state"
-            exit 1
-          fi
-          sleep 10
-        done
-        az containerapp ingress traffic set \
-          --name $FRONTEND_STAGING \
-          --resource-group $RESOURCE_GROUP \
-          --revision-weight "$REVISION=100"
-        az containerapp revision list \
-          --name $FRONTEND_STAGING \
-          --resource-group $RESOURCE_GROUP \
-          --query "[?name!='$REVISION' && properties.active==\`true\`].name" \
-          --output tsv | while read -r rev; do
-            [ -z "$rev" ] && continue
-            echo "Deactivating $rev"
-            az containerapp revision deactivate \
-              --name $FRONTEND_STAGING \
-              --resource-group $RESOURCE_GROUP \
-              --revision "$rev"
-          done
+    - name: Deploy staging Worker
+      uses: cloudflare/wrangler-action@v3
+      with:
+        apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        workingDirectory: frontend
+        command: deploy --env staging
 
   # ---------------------------------------------------------------------------
-  # SMOKE TEST STAGING — verify staging frontend is up before promoting to prod
+  # SMOKE TEST STAGING — the health route goes Worker -> tunnel -> backend, so it
+  # proves the whole private path before promoting to prod
   # ---------------------------------------------------------------------------
   smoke-test-staging:
 
@@ -217,16 +179,25 @@ jobs:
       contents: read
 
     steps:
+    - name: Health check — staging (frontend and backend)
+      run: |
+        curl --fail --silent --show-error \
+          --retry 6 --retry-delay 10 --retry-connrefused --retry-all-errors \
+          https://staging.tailord.app/api/health
+
+    - name: Auth check — staging dashboard redirects when signed out
+      run: |
+        STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" https://staging.tailord.app/dashboard)
+        echo "Staging /dashboard status: $STATUS"
+        if [ "$STATUS" != "307" ] && [ "$STATUS" != "302" ]; then
+          echo "ERROR: /dashboard did not redirect a signed-out request (got $STATUS) — the auth proxy is not running"
+          exit 1
+        fi
+
     - name: Health check — staging homepage
       run: |
-        STATUS=$(curl \
-          --silent \
-          --output /dev/null \
-          --write-out "%{http_code}" \
-          --retry 6 \
-          --retry-delay 10 \
-          --retry-connrefused \
-          --retry-all-errors \
+        STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+          --retry 6 --retry-delay 10 --retry-connrefused --retry-all-errors \
           https://staging.tailord.app)
         echo "Staging homepage status: $STATUS"
         if [ "$STATUS" != "200" ] && [ "$STATUS" != "307" ] && [ "$STATUS" != "302" ]; then
@@ -235,13 +206,15 @@ jobs:
         fi
 
   # ---------------------------------------------------------------------------
-  # DEPLOY PROD — blue/green deploy to prod apps with the same images
-  # Backend first (runs migrations), then frontend.
+  # DEPLOY PROD — same image and bundle as staging
   # ---------------------------------------------------------------------------
   deploy-prod:
 
     needs: [build, smoke-test-staging]
     runs-on: ubuntu-latest
+
+    outputs:
+      previous_tag: ${{ steps.previous.outputs.tag }}
 
     environment:
       name: production-azure
@@ -256,6 +229,9 @@ jobs:
       SUFFIX: r${{ github.run_number }}
 
     steps:
+    - name: Checkout code
+      uses: actions/checkout@v7
+
     - name: Azure login (OIDC)
       uses: azure/login@v3
       with:
@@ -263,98 +239,46 @@ jobs:
         tenant-id: ${{ secrets.AZURE_TENANT_ID }}
         subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
+    - name: Run database migrations
+      run: .github/scripts/run-migrations.sh tailord-migrate-prod $RESOURCE_GROUP $ACR_REGISTRY/$API_REPO:$TAG
+
+    - name: Record the image prod is running now (the rollback image)
+      id: previous
+      run: |
+        IMAGE=$(az containerapp show --name tailord-api-prod --resource-group $RESOURCE_GROUP \
+          --query "properties.template.containers[0].image" --output tsv)
+        case "$IMAGE" in
+          $ACR_REGISTRY/$API_REPO:*) echo "tag=${IMAGE##*:}" >> $GITHUB_OUTPUT ;;
+          *) echo "tag=" >> $GITHUB_OUTPUT ;;
+        esac
+
     - name: Deploy prod backend revision
       run: |
         az containerapp update \
-          --name $BACKEND_PROD \
+          --name tailord-api-prod \
           --resource-group $RESOURCE_GROUP \
-          --image $ACR_REGISTRY/tailord-backend:$TAG \
+          --image $ACR_REGISTRY/$API_REPO:$TAG \
           --revision-suffix $SUFFIX
 
     - name: Promote prod backend revision
-      run: |
-        REVISION="${BACKEND_PROD}--${SUFFIX}"
-        for i in $(seq 1 24); do
-          STATE=$(az containerapp revision show \
-            --name $BACKEND_PROD \
-            --resource-group $RESOURCE_GROUP \
-            --revision "$REVISION" \
-            --query "properties.runningState" \
-            --output tsv 2>/dev/null || echo "Unknown")
-          echo "  attempt $i: $STATE"
-          if [ "$STATE" = "Running" ] || [ "$STATE" = "RunningAtMaxScale" ]; then
-            break
-          fi
-          if [ "$i" = "24" ]; then
-            echo "ERROR: $BACKEND_PROD revision did not reach Running state"
-            exit 1
-          fi
-          sleep 10
-        done
-        az containerapp ingress traffic set \
-          --name $BACKEND_PROD \
-          --resource-group $RESOURCE_GROUP \
-          --revision-weight "$REVISION=100"
-        az containerapp revision list \
-          --name $BACKEND_PROD \
-          --resource-group $RESOURCE_GROUP \
-          --query "[?name!='$REVISION' && properties.active==\`true\`].name" \
-          --output tsv | while read -r rev; do
-            [ -z "$rev" ] && continue
-            echo "Deactivating $rev"
-            az containerapp revision deactivate \
-              --name $BACKEND_PROD \
-              --resource-group $RESOURCE_GROUP \
-              --revision "$rev"
-          done
+      run: .github/scripts/promote-revision.sh tailord-api-prod $RESOURCE_GROUP $SUFFIX
 
-    - name: Deploy prod frontend revision
-      run: |
-        az containerapp update \
-          --name $FRONTEND_PROD \
-          --resource-group $RESOURCE_GROUP \
-          --image $ACR_REGISTRY/tailord-frontend:$TAG \
-          --revision-suffix $SUFFIX
+    - name: Download Worker bundle
+      uses: actions/download-artifact@v7
+      with:
+        name: worker-bundle
+        path: frontend
 
-    - name: Promote prod frontend revision
-      run: |
-        REVISION="${FRONTEND_PROD}--${SUFFIX}"
-        for i in $(seq 1 24); do
-          STATE=$(az containerapp revision show \
-            --name $FRONTEND_PROD \
-            --resource-group $RESOURCE_GROUP \
-            --revision "$REVISION" \
-            --query "properties.runningState" \
-            --output tsv 2>/dev/null || echo "Unknown")
-          echo "  attempt $i: $STATE"
-          if [ "$STATE" = "Running" ] || [ "$STATE" = "RunningAtMaxScale" ]; then
-            break
-          fi
-          if [ "$i" = "24" ]; then
-            echo "ERROR: $FRONTEND_PROD revision did not reach Running state"
-            exit 1
-          fi
-          sleep 10
-        done
-        az containerapp ingress traffic set \
-          --name $FRONTEND_PROD \
-          --resource-group $RESOURCE_GROUP \
-          --revision-weight "$REVISION=100"
-        az containerapp revision list \
-          --name $FRONTEND_PROD \
-          --resource-group $RESOURCE_GROUP \
-          --query "[?name!='$REVISION' && properties.active==\`true\`].name" \
-          --output tsv | while read -r rev; do
-            [ -z "$rev" ] && continue
-            echo "Deactivating $rev"
-            az containerapp revision deactivate \
-              --name $FRONTEND_PROD \
-              --resource-group $RESOURCE_GROUP \
-              --revision "$rev"
-          done
+    - name: Deploy prod Worker
+      uses: cloudflare/wrangler-action@v3
+      with:
+        apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        workingDirectory: frontend
+        command: deploy
 
   # ---------------------------------------------------------------------------
-  # SMOKE TEST PROD — verify prod is healthy after deployment
+  # SMOKE TEST PROD
   # ---------------------------------------------------------------------------
   smoke-test-prod:
 
@@ -365,27 +289,25 @@ jobs:
       contents: read
 
     steps:
-    - name: Health check — prod backend
+    - name: Health check — prod (frontend and backend)
       run: |
-        curl \
-          --fail \
-          --silent \
-          --show-error \
-          --retry 6 \
-          --retry-delay 10 \
-          --retry-connrefused \
-          --retry-all-errors \
+        curl --fail --silent --show-error \
+          --retry 6 --retry-delay 10 --retry-connrefused --retry-all-errors \
           https://tailord.app/api/health
+
+    - name: Auth check — prod dashboard redirects when signed out
+      run: |
+        STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" https://tailord.app/dashboard)
+        echo "Prod /dashboard status: $STATUS"
+        if [ "$STATUS" != "307" ] && [ "$STATUS" != "302" ]; then
+          echo "ERROR: /dashboard did not redirect a signed-out request (got $STATUS) — the auth proxy is not running"
+          exit 1
+        fi
 
     - name: Health check — prod homepage
       run: |
-        STATUS=$(curl \
-          --silent \
-          --output /dev/null \
-          --write-out "%{http_code}" \
-          --retry 3 \
-          --retry-delay 5 \
-          https://tailord.app)
+        STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
+          --retry 3 --retry-delay 5 https://tailord.app)
         echo "Prod homepage status: $STATUS"
         if [ "$STATUS" != "200" ] && [ "$STATUS" != "307" ] && [ "$STATUS" != "302" ]; then
           echo "ERROR: unexpected status $STATUS"
@@ -393,39 +315,13 @@ jobs:
         fi
 
   # ---------------------------------------------------------------------------
-  # DEPLOY GRAFANA DASHBOARDS — disabled: CI Grafana auth costs an extra active-user
-  # seat. Dashboards are deployed locally via scripts/deploy-dashboards.sh instead.
-  # Re-enable (and restore gha_grafana_admin role in monitoring.tf) when scale justifies it.
-  # ---------------------------------------------------------------------------
-  # deploy-grafana-dashboards:
-  #   name: Deploy Grafana Dashboards
-  #   runs-on: ubuntu-latest
-  #   needs: [smoke-test-prod]
-  #   if: vars.GRAFANA_ENABLED == 'true'
-  #   environment: production-azure
-  #   permissions:
-  #     id-token: write
-  #     contents: read
-  #   steps:
-  #   - uses: actions/checkout@v7
-  #   - name: Azure login (OIDC)
-  #     uses: azure/login@v3
-  #     with:
-  #       client-id: ${{ secrets.AZURE_CLIENT_ID }}
-  #       tenant-id: ${{ secrets.AZURE_TENANT_ID }}
-  #       subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
-  #   - name: Deploy dashboards
-  #     env:
-  #       GRAFANA_URL: ${{ vars.GRAFANA_URL }}
-  #     run: |
-  #       bash infra/providers/azure/scripts/deploy-dashboards.sh
-
-  # ---------------------------------------------------------------------------
-  # PURGE ACR — clean up old images after successful prod deploy
+  # PURGE ACR — keep two tailord-api images: the one just deployed and the one prod ran
+  # before it (the rollback). The registry is shared, so only this project's repository
+  # is touched.
   # ---------------------------------------------------------------------------
   purge-acr:
 
-    needs: smoke-test-prod
+    needs: [build, deploy-prod, smoke-test-prod]
     runs-on: ubuntu-latest
 
     environment:
@@ -435,6 +331,10 @@ jobs:
       id-token: write
       contents: read
 
+    env:
+      TAG: ${{ needs.build.outputs.tag }}
+      PREVIOUS_TAG: ${{ needs.deploy-prod.outputs.previous_tag }}
+
     steps:
     - name: Azure login (OIDC)
       uses: azure/login@v3
@@ -443,27 +343,14 @@ jobs:
         tenant-id: ${{ secrets.AZURE_TENANT_ID }}
         subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
 
-    - name: Purge old ACR images (keep last 3)
+    - name: Purge old ACR images (keep the new image and the rollback image)
       run: |
-        for REPO in tailord-frontend tailord-backend; do
-          TAGS=$(az acr repository show-tags \
-            --name tailord \
-            --repository "$REPO" \
-            --orderby time_asc \
-            --output tsv)
-
-          TAG_COUNT=$(echo "$TAGS" | grep -c .)
-          DELETE_COUNT=$((TAG_COUNT - 3))
-
-          if [ "$DELETE_COUNT" -gt 0 ]; then
-            echo "$TAGS" | head -n "$DELETE_COUNT" | while read -r tag; do
-              echo "Deleting $REPO:$tag"
-              az acr repository delete \
-                --name tailord \
-                --image "$REPO:$tag" \
-                --yes
-            done
+        az acr repository show-tags --name $ACR_NAME --repository "$API_REPO" --output tsv | while read -r tag; do
+          [ -z "$tag" ] && continue
+          if [ "$tag" = "$TAG" ] || [ "$tag" = "$PREVIOUS_TAG" ]; then
+            echo "Keeping $API_REPO:$tag"
           else
-            echo "$REPO: nothing to purge ($TAG_COUNT image(s))"
+            echo "Deleting $API_REPO:$tag"
+            az acr repository delete --name $ACR_NAME --image "$API_REPO:$tag" --yes
           fi
         done
