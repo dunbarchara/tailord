@@ -24,9 +24,10 @@ locals {
 }
 
 module "project" {
-  # Pinned to a released tag of the shared module. To upgrade, bump the ref after reading the
-  # release notes in sic-platform.
-  source = "git::https://github.com/dunbarchara/sic-platform.git//modules/project?ref=v0.1.0"
+  # Pinned to the commit behind sic-platform tag v0.1.0. A commit hash cannot be moved the way a
+  # tag can, so what runs is exactly what was reviewed. To upgrade, tag a new release in
+  # sic-platform, then put that tag's commit hash here (git rev-parse 'vX.Y.Z^{commit}').
+  source = "git::https://github.com/dunbarchara/sic-platform.git//modules/project?ref=6ab47a2ecf56956077c8e608730f02d8791ddc93"
 
   project                = "tailord"
   admin_object_id        = var.admin_object_id
