@@ -172,4 +172,4 @@ jobs:
         run: pip install checkov
 
       - name: Checkov (Terraform IaC scan)
-        run: checkov -d infra/providers/azure/ --framework terraform --compact --quiet --config-file infra/providers/azure/.checkov.yaml
+        run: checkov -d infra/project/ --framework terraform --compact --quiet --config-file infra/project/.checkov.yaml

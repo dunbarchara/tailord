@@ -306,25 +306,29 @@ The app is **currently deployed on Azure** but is designed to switch providers w
 
 ---
 
-## Infrastructure (`infra/`)
+## Infrastructure
 
-Managed with Terraform. Do not modify unless working on infra tasks specifically.
+Terraform, in two repos. **Never run `terraform apply` or `destroy` in `infra/providers/azure/`** (legacy, kept until the old state is retired).
 
-**Active provider: Azure (backend and data) + Cloudflare (frontend and DNS)**. The platform (shared resources) and each project live in separate resource groups; see `planning/private/platform-framework.md` for the design and naming.
+- **`sic-platform` repo** (sibling checkout, private): the shared platform stack (`platform/`), the reusable `modules/project`, shared `BOOTSTRAP.md`, `scripts/new-project-db.sh`, and the framework docs (`docs/platform-framework.md`: design, naming, capacity, contract).
+- **This repo, `infra/project/`**: Tailord's own stack. One `module "project"` call plus Tailord-specific settings (env vars, secret names, alerts). State key `tailord.tfstate` in `sicplatformtfstate`. Project-specific manual steps are in `infra/project/BOOTSTRAP.md`; shared ones in `sic-platform/BOOTSTRAP.md`.
+
+Run from `infra/project/` with `TF_VAR_subscription_id`, `TF_VAR_admin_object_id`, `TF_VAR_ci_principal_object_id` set (never committed): `terraform init && terraform plan`. The user runs `apply`.
+
+Rules: projects only *add* (their own database, role assignments for their own identities); they never change platform-owned resources. Shared resources are found by their fixed names, not remote state. Terraform never holds a secret value (vault contents are set by hand or script). CI owns the app image, revision suffix and traffic split, which the module ignores.
 
 | Resource | Detail |
 |----------|--------|
-| Frontend | Cloudflare Workers (OpenNext), custom domains `tailord.app` / `staging.tailord.app` |
-| Backend | Azure Container Apps `tailord-api-prod` / `tailord-api-stg` in `sic-tailord`, internal ingress only, reached through a Cloudflare Tunnel (`platform-tunnel-*` in `sic-platform`) |
-| Migrations | Container Apps job `tailord-migrate-prod` / `-stg`, run by the deploy workflow before each backend deploy; the container entrypoint does not migrate |
-| Container registry | Shared ACR `sicplatformacr` (image repo `tailord-api`) |
-| Database | Shared Postgres Flexible Server `sic-platform-pg` (B1ms, v16), one database per project and environment (`tailord_prod`, `tailord_staging`); pool size comes from `DB_POOL_SIZE` / `DB_MAX_OVERFLOW` |
-| LLM | Shared Foundry account `sic-platform-foundry` (plus `-eus2` for TTS) |
-| Storage | Blob accounts `tailordprod`, `tailordstaging` in `sic-tailord` |
-| Secrets | Per-environment Key Vaults `sic-tailord-kv-prod` / `-stg` (secret names have no env prefix) |
-| Identity | Per-environment managed identities `tailord-id-prod` / `-stg` |
+| Frontend | Cloudflare Workers (OpenNext), custom domains `tailord.app` / `staging.tailord.app`; deployed by `wrangler`, not Terraform |
+| Backend | Container Apps `tailord-api-prod` / `tailord-api-stg` in `sic-tailord`, internal ingress, reached through a Cloudflare Tunnel (`platform-tunnel-*` in `sic-platform`) |
+| Migrations | Container Apps jobs `tailord-migrate-prod` / `-stg`, run by the deploy workflow before each backend deploy |
+| Registry | Shared ACR `sicplatformacr` (repo `tailord-api`) |
+| Database | Shared Postgres `sic-platform-pg`; databases `tailord_prod`, `tailord_staging` (created by this stack; the role by script) |
+| LLM | Shared Foundry `sic-platform-foundry` (deployments owned by the platform stack) |
+| Storage | `tailordprod`, `tailordstaging` in `sic-tailord` |
+| Secrets | Key Vaults `sic-tailord-kv-prod` / `-stg` (no env prefix on secret names) |
+| Identity | `tailord-id-prod` / `-stg` |
+| Alerts | Per-app metric and log alerts and a failure-anomalies detector, defined by the module, sent to `platform-alerts` |
 | Deploy workflow | `.github/workflows/deploy-azure.yml` |
 
-Backend port: **8000** (internal ingress only — not publicly exposed). `infra/providers/azure/` Terraform still describes the previous single-project stack until it is reconciled with the manually created resources above.
-
-**Legacy provider: AWS** (`infra/providers/aws/`) — not active, kept for reference.
+Backend port: **8000** (internal ingress only). **Legacy: AWS** (`infra/providers/aws/`) is not active, kept for reference.
