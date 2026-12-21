@@ -9,7 +9,7 @@
 #   make check                  Run all checks sequentially (default)
 #   make check-backend          ruff → bandit → pip-audit → pytest
 #   make check-frontend         eslint → build → jest → npm audit
-#   make check-infra            checkov on infra/providers/azure/
+#   make check-infra            checkov on infra/project/
 #   make check-pre-commit       pre-commit hooks across all tracked files
 #
 #   make -j2 check-backend check-frontend   Backend + frontend in parallel
@@ -99,16 +99,16 @@ check-frontend:
 	cd frontend && npm audit --audit-level=high --omit=dev
 
 # Infra: Checkov IaC scan against the active Azure Terraform config.
-# Skip list is documented in infra/providers/azure/.checkov.yaml.
+# Skip list is documented in infra/project/.checkov.yaml.
 check-infra:
 	@echo ""
 	@echo "── checkov ──────────────────────────────────────────────────────"
 	uvx --from checkov checkov \
-		-d infra/providers/azure/ \
+		-d infra/project/ \
 		--framework terraform \
 		--compact \
 		--quiet \
-		--config-file infra/providers/azure/.checkov.yaml
+		--config-file infra/project/.checkov.yaml
 
 # ─── Dashboards ────────────────────────────────────────────────────────────────
 
