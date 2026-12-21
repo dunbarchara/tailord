@@ -153,13 +153,13 @@ jobs:
       run: .github/scripts/promote-revision.sh tailord-api-stg $RESOURCE_GROUP $SUFFIX
 
     - name: Download Worker bundle
-      uses: actions/download-artifact@v7
+      uses: actions/download-artifact@v8
       with:
         name: worker-bundle
         path: frontend
 
     - name: Deploy staging Worker
-      uses: cloudflare/wrangler-action@v3
+      uses: cloudflare/wrangler-action@v4
       with:
         apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
@@ -266,13 +266,13 @@ jobs:
       run: .github/scripts/promote-revision.sh tailord-api-prod $RESOURCE_GROUP $SUFFIX
 
     - name: Download Worker bundle
-      uses: actions/download-artifact@v7
+      uses: actions/download-artifact@v8
       with:
         name: worker-bundle
         path: frontend
 
     - name: Deploy prod Worker
-      uses: cloudflare/wrangler-action@v3
+      uses: cloudflare/wrangler-action@v4
       with:
         apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
         accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
