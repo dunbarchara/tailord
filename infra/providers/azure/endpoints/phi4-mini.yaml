@@ -1,8 +1,0 @@
-# Model deployment spec — source of truth for what is deployed in Azure AI Foundry.
-# Deploy via: ai.azure.com → tailord-foundry → Model catalog → Phi-4-mini-instruct → Deploy as serverless
-# Historical: the app no longer routes to this model. Which models it uses is set in
-# backend/llm_models.json; see BOOTSTRAP.md.
-
-name: phi-4-mini
-model: Phi-4-mini-instruct
-model_registry: azureml

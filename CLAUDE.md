@@ -274,7 +274,7 @@ The app is **currently deployed on Azure** but is designed to switch providers w
 - Use **neutral naming** in API contracts and internal code — `storage_key` not `s3_key`, `storage_provider` not `azure_provider`
 
 **What is intentionally provider-specific:**
-- `infra/providers/azure/` — Terraform and bootstrap docs are expected to be Azure-specific
+- `infra/project/` and the `sic-platform` repo — Terraform and bootstrap docs are expected to be Azure-specific
 - `infra/providers/aws/` — kept for reference if switching back
 - Azure-specific env vars (`AZURE_STORAGE_CONNECTION_STRING`, etc.) are implementation details behind the abstraction
 
@@ -308,7 +308,7 @@ The app is **currently deployed on Azure** but is designed to switch providers w
 
 ## Infrastructure
 
-Terraform, in two repos. **Never run `terraform apply` or `destroy` in `infra/providers/azure/`** (legacy, kept until the old state is retired).
+Terraform, in two repos. The old single-project stack (`infra/providers/azure/`) and its state are retired.
 
 - **`sic-platform` repo** (sibling checkout, private): the shared platform stack (`platform/`), the reusable `modules/project`, shared `BOOTSTRAP.md`, `scripts/new-project-db.sh`, and the framework docs (`docs/platform-framework.md`: design, naming, capacity, contract).
 - **This repo, `infra/project/`**: Tailord's own stack. One `module "project"` call plus Tailord-specific settings (env vars, secret names, alerts). State key `tailord.tfstate` in `sicplatformtfstate`. Project-specific manual steps are in `infra/project/BOOTSTRAP.md`; shared ones in `sic-platform/BOOTSTRAP.md`.
