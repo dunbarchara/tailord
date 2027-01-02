@@ -76,7 +76,7 @@ The pipeline is LLM-agnostic: the OpenAI SDK's configurable `base_url` means the
 | Secrets | Azure Key Vault — all secrets injected at runtime via managed identity |
 | Registry | Azure Container Registry (ACR) — RBAC-only, no admin user |
 | DNS / TLS | Cloudflare (proxied CNAMEs, Full Strict TLS) |
-| IaC | Terraform in `infra/providers/azure/` |
+| IaC | Terraform: `infra/project/` (this repo) plus the shared `sic-platform` repo |
 | CI/CD | GitHub Actions — OIDC auth, blue/green deployments, staging gate before prod |
 
 ---
@@ -199,7 +199,7 @@ Deployments run automatically on merge to `main` via `.github/workflows/deploy-a
 5. Deploy to **prod** (same pattern), smoke test
 6. Prune ACR (keep last 3 images)
 
-See `infra/providers/azure/` for Terraform configuration and `infra/providers/azure/BOOTSTRAP.md` for first-time environment setup.
+See `infra/project/` for Terraform configuration and `infra/project/BOOTSTRAP.md` for first-time environment setup (shared steps are in the `sic-platform` repo's `BOOTSTRAP.md`).
 
 ---
 

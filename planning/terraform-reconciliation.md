@@ -1,5 +1,7 @@
 # Terraform reconciliation and old-stack cleanup
 
+**Status: done (2026-12).** The platform stack lives in the `sic-platform` repo and Tailord's stack in `infra/project/`; both are applied and plan clean. The old group, state account and `infra/providers/azure/` are retired. This file is kept as the brief the work followed, so the paths below describe the old layout.
+
 ## Why this matters beyond Tailord
 
 Tailord was moved by hand (with `az`) from a single-project stack to a shared-platform layout. Crowspeak and later projects will use the same layout. The Terraform written now is the template every future project copies, so the structure decisions here matter more than the Tailord-specific details. Make them deliberately, and prefer a layout where adding a project means adding one small file, not copying 1,500 lines.

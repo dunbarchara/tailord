@@ -115,7 +115,7 @@ Implementation notes (done 2026-11-17):
 - `tests/eval/eval_runner.py` and `scripts/test_foundry.py` now resolve the `chunk_matching` model through the registry.
 - Pre-existing: `make check-backend` fails under `/bin/sh` (`PIPESTATUS` in the bandit recipe); runs with `make SHELL=/bin/bash check-backend`.
 - `pricing` accepts an optional `per_tokens` (default 1,000,000) so a provider's price sheet can be copied verbatim (e.g. per-1K); rates are normalized to per-1M at load. Not yet modeled: cache-write rates (add with Claude on Foundry), tiered long-context pricing.
-- Follow-up (infra, not done): Terraform still sets `LLM_MODEL` / `LLM_API_VERSION`; they are now inert and can be removed from `infra/providers/azure/main.tf` and `variables.tf`. Production reads `LLM_BASE_URL` (already set) and uses Managed Identity (no `LLM_API_KEY`).
+- Follow-up (infra, done): `LLM_MODEL` / `LLM_API_VERSION` were dropped when the Terraform stack was rebuilt (`infra/project/`). Production reads `LLM_BASE_URL` (already set) and uses Managed Identity (no `LLM_API_KEY`).
 
 Design choices made for later extension (not implemented yet):
 - **Other clouds** (AWS Bedrock, Google Vertex): a new provider entry with a new `adapter` and `auth` value (e.g. `aws_iam`, `gcp_adc`); model entries are unchanged. Adapters declare the task kinds they can serve.

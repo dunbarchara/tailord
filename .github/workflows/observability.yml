@@ -2,7 +2,7 @@ name: Observability — Grafana lifecycle
 
 # Deploys dashboard JSON files to an already-running Grafana instance.
 # Grafana lifecycle (create/destroy) is managed entirely by Terraform locally —
-# see infra/providers/azure/BOOTSTRAP.md step 8 and planning/workflows.md.
+# see infra/project/BOOTSTRAP.md (Grafana) and sic-platform/grafana/README.md.
 # Underlying data (Log Analytics, Managed Prometheus, App Insights) is always running and
 # retains history regardless of Grafana's state.
 
@@ -13,10 +13,10 @@ permissions: {}
 
 # CI Grafana auth is disabled to keep billing at 1 active user (the developer's own
 # Azure AD account). Deploy dashboards locally instead:
-#   cd infra/providers/azure && bash scripts/deploy-dashboards.sh
+#   ../sic-platform/scripts/grafana-deploy-dashboards.sh tailord observability/dashboards/prod
 #
-# To re-enable: restore gha_grafana_admin role assignment in monitoring.tf, then
-# uncomment the job below.
+# To re-enable: grant the CI identity Grafana Admin on sic-platform-grafana, check out
+# sic-platform in the job, then uncomment the job below.
 #
 # jobs:
 #   deploy-dashboards:
@@ -47,7 +47,7 @@ permissions: {}
 #       env:
 #         GRAFANA_URL: ${{ env.GRAFANA_URL }}
 #       run: |
-#         bash infra/providers/azure/scripts/deploy-dashboards.sh
+#         bash sic-platform/scripts/grafana-deploy-dashboards.sh tailord observability/dashboards/prod
 
 jobs:
   disabled:
