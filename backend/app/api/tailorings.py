@@ -389,6 +389,21 @@ def _finalize_tailoring(
                     user_id=user_id,
                 )
 
+                # Keep the exact markdown handed to the job-extraction, bounds and chunking
+                # LLM calls so the debug panel can offer it as a download.
+                _write_debug_log(
+                    tailoring_id,
+                    "job_content",
+                    {
+                        "job_url": job_url,
+                        "is_manual": is_manual,
+                        "markdown_chars": len(job_markdown),
+                        "html_chars": len(html or ""),
+                        "job_markdown": job_markdown,
+                    },
+                    user_id=user_id,
+                )
+
                 if is_manual:
                     # Manual path: company/title were pre-seeded; skip LLM extraction.
                     job = db.get(Job, job_id)
@@ -2122,6 +2137,18 @@ def get_tailoring_debug_info(
     from app.prompts import gap_analysis as gap_prompt
     from app.prompts import job_extraction as prompt_job_extraction
 
+    # Latest scrape for this tailoring (a regeneration re-scrapes and logs again).
+    job_content_log = (
+        db.query(TailoringDebugLog)
+        .filter(
+            TailoringDebugLog.tailoring_id == tailoring.id,
+            TailoringDebugLog.event_type == "job_content",
+        )
+        .order_by(TailoringDebugLog.created_at.desc())
+        .first()
+    )
+    job_markdown = (job_content_log.payload or {}).get("job_markdown") if job_content_log else None
+
     _debug_telemetry = tailoring.generation_telemetry or {}
     return {
         "model": (tailoring.models or {}).get("letter")
@@ -2130,6 +2157,7 @@ def get_tailoring_debug_info(
         "detect_bounds_ms": _debug_telemetry.get("detect_bounds_ms"),
         "chunk_batch_count": _debug_telemetry.get("batch_count"),
         "chunk_error_count": _debug_telemetry.get("batch_errors"),
+        "job_markdown": job_markdown,
         "formatted_profile": formatted_profile,
         "profile_snapshot_source": profile_snapshot_source,
         "matching_mode": matching_mode,

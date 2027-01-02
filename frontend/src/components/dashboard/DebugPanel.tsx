@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Copy, CheckCircle2, Loader2, AlertCircle } from 'lucide-react';
+import { Copy, CheckCircle2, Loader2, AlertCircle, Download } from 'lucide-react';
 import { RequirementAnalysis, chunksToMarkdown } from '@/components/dashboard/RequirementAnalysis';
 import type { ChunksResponse, GapAnalysis } from '@/types';
 
@@ -18,6 +18,8 @@ interface DebugInfo {
   detect_bounds_ms: number | null;
   chunk_batch_count: number | null;
   chunk_error_count: number | null;
+  // Null for tailorings generated before the scrape was recorded.
+  job_markdown: string | null;
   formatted_profile: string;
   profile_snapshot_source: 'snapshot' | 'reconstructed';
   job_extraction_system_prompt: string;
@@ -87,6 +89,30 @@ function CopyButton({ getText }: { getText: () => string }) {
   );
 }
 
+/* ─── Download button ─────────────────────────────────────────────────────── */
+
+function DownloadButton({ getText, filename }: { getText: () => string; filename: string }) {
+  function handleDownload() {
+    const url = URL.createObjectURL(new Blob([getText()], { type: 'text/markdown;charset=utf-8' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  return (
+    <button
+      type="button"
+      onClick={handleDownload}
+      title="Download .md"
+      className="inline-flex items-center gap-1.5 px-2 py-1 rounded-md text-xs font-medium border border-border-default bg-surface-elevated text-text-secondary hover:bg-surface-overlay hover:text-text-primary transition-colors"
+    >
+      <Download className="h-3 w-3" /> Download
+    </button>
+  );
+}
+
 /* ─── Section wrapper ────────────────────────────────────────────────────── */
 
 function DebugSection({
@@ -94,11 +120,13 @@ function DebugSection({
   badge,
   children,
   onCopy,
+  download,
 }: {
   label: string;
   badge?: React.ReactNode;
   children: React.ReactNode;
   onCopy: () => string;
+  download?: { filename: string };
 }) {
   return (
     <section className="mb-10">
@@ -107,7 +135,10 @@ function DebugSection({
           <h2 className="text-xs font-medium uppercase tracking-widest text-text-tertiary">{label}</h2>
           {badge}
         </div>
-        <CopyButton getText={onCopy} />
+        <div className="flex items-center gap-2">
+          {download && <DownloadButton getText={onCopy} filename={download.filename} />}
+          <CopyButton getText={onCopy} />
+        </div>
       </div>
       {children}
     </section>
@@ -364,6 +395,24 @@ export function DebugPanel({ tailoringId, chunksData, chunksError, title, compan
       >
         <RequirementAnalysis data={chunksData} error={chunksError} jobUrl={jobUrl} />
       </DebugSection>
+
+      {/* Scraped job markdown — exactly what the job LLM calls receive */}
+      {debugInfo && (
+        <DebugSection
+          label="Job Markdown"
+          badge={
+            debugInfo.job_markdown
+              ? <span className="text-[10px] text-text-tertiary">{debugInfo.job_markdown.length.toLocaleString()} chars</span>
+              : undefined
+          }
+          onCopy={() => debugInfo.job_markdown ?? ''}
+          download={debugInfo.job_markdown ? { filename: `job-${tailoringId}.md` } : undefined}
+        >
+          {debugInfo.job_markdown
+            ? <CodeBlock text={debugInfo.job_markdown} />
+            : <p className="text-xs text-text-tertiary">Not recorded — regenerate this tailoring to capture it.</p>}
+        </DebugSection>
+      )}
 
       {/* Profile */}
       {debugInfo && (
