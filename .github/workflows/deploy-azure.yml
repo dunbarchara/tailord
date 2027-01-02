@@ -196,6 +196,14 @@ jobs:
           exit 1
         fi
 
+    # Prerendered pages come from the Worker's static cache; a 500 here means it was not populated
+    - name: Health check — staging legal pages
+      run: |
+        for page in terms privacy; do
+          curl --fail --silent --show-error --output /dev/null \
+            --retry 3 --retry-delay 5 https://staging.tailord.app/$page
+        done
+
     - name: Health check — staging homepage
       run: |
         STATUS=$(curl --silent --output /dev/null --write-out "%{http_code}" \
